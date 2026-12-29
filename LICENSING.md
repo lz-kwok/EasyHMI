@@ -33,13 +33,13 @@
 | 核心运行时 | Rust + LVGL 9.6 适配、`lv_conf.h` 共享目标配置、软件像素渲染器/Widget 封装 |
 | 硬件后端 | DRM/KMS（Dumb Buffer/Page Flip）、evdev 触摸、平台主循环、单 DRM Master 应用切换 |
 | 纯逻辑框架/示例 | `snake-core`、`angry-core` 确定性逻辑示例（后续抽出通用 deterministic core 模板） |
-| 示例应用 | `easyhmi-launcher`（模拟 Android 桌面启动器）、`neon-snake`、`angry-birds` |
+| 示例应用 | `easyhmi-launcher`（模拟 Android 桌面启动器）、`neon-snake`、`angry-birds`、`easyhmi-video`（FFmpeg 软解 + RGA + DRM 独立视频播放器） |
 | 声明式契约 | `device-capability.json`、`game-scene-v1` JSON DSL、JSON Schema、`validate_ui`/`inspect_ui`/`generate_ui` |
 | UI Compiler 基础能力 | JSON DSL 解析/校验/基础 IR/基础代码生成（MVP，后续开源） |
 | PC 仿真与工具链 | 主机 SDL2 仿真（规划/基础）、`env-host.sh`/`env-rk3506.sh`、构建/部署/硬件探针脚本 |
 | MCP 工具基础版 | `easyhmi-mcp` 10 个本地工具（设备能力、组件、校验、生成、构建、仿真、截图、UI 测试、部署） |
 | Agent Skill | `easyhmi-game`（简报/3C/Game Feel/视觉统一/验证门禁）、OpenGame 适配说明 |
-| 文档与示例 | 架构图、硬件验证记录、游戏与面板文档、示例场景与素材（原创部分） |
+| 文档与示例 | 架构图、硬件/性能/视频播放验证记录、游戏与面板文档、示例场景与素材（原创部分） |
 
 ### 3.2 专业版（Pro，商业模块）
 

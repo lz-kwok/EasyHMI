@@ -11,7 +11,7 @@
 
 EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目标平台为 **RK3506 + Linux + LVGL 9.6 + Rust**。它把设备能力描述、声明式场景 DSL、纯逻辑/确定性仿真、LVGL 原生运行时、PC 仿真、真机 DRM/evdev 部署、截图验证和 MCP/Agent 工具串成一条可工作的端到端链路。
 
-当前仓库已包含一个可直接开机显示的 **双页模拟 Android 桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个应用图标与天气组件，第 2 页为日历/天气小组件与 7 个工具应用并共享底部 Dock 与三键导航栏；内置 Calendar、Calculator、Clock、Weather、Notes、Music、Settings、Recorder、Files、Maps 等可交互小应用。游戏入口为桌面第 1 页的 **NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟）应用图标，并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 10 个开发和设备工具。
+当前仓库已包含一个可直接开机显示的 **双页模拟 Android 桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个应用图标与天气组件，第 2 页为日历/天气小组件与 7 个工具应用并共享底部 Dock 与三键导航栏；内置 Calendar、Calculator、Clock、Weather、Notes、Music、Settings、Recorder、Files、Maps 等可交互小应用。游戏入口为桌面第 1 页的 **NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟）应用图标；第 2 页 **Video** 图标启动独立视频播放器 `/usr/bin/easyhmi-video`，支持 TF 卡 H.264/MJPEG 720P30 软解 + RGA 缩放 + DRM 全屏输出（接管 DRM，播放结束返回桌面）。并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 10 个开发和设备工具。
 
 ![EasyHMI 技术架构图](easyhmi-architecture.png)
 
@@ -29,6 +29,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 ## 功能特性
 
 - ✅ **双页模拟 Android 桌面启动器**：800×480 两页桌面，支持左右滑动切页（拖动跟手 + 190ms ease-out 回弹动画 + 首尾页阻尼）；第 1 页为状态栏/搜索栏/天气组件 + 15 个应用图标，第 2 页为日历议程/天气小组件 + 7 个工具应用，两页共享底部 5 图标 Dock 与三键导航栏；内置 Calendar（翻月/选日）、Calculator（四则运算）、Clock（表盘/世界时钟）、Weather、Notes、Music、Settings、Recorder（计时）、Files、Maps 等可交互小应用，其余标准应用进入统一模拟应用页；桌面游戏图标启动 NEON SNAKE / ANGRY BIRDS，游戏内 MENU 退出后自动回到桌面
+- ✅ **独立视频播放器（easyhmi-video）**：TF 卡 `/mnt/sdcard/video` 自动发现视频；最小 FFmpeg 6.1.2 软解（H.264/MJPEG，无 VPU）+ RGA YUV420P→BGRA8888/720P→800×450 等比缩放 + DRM 双缓冲 Page Flip；独立进程接管 DRM，EOF/触摸退出后恢复桌面原页面；H.264 Baseline/Main/MJPEG 720P30 实测 0 丢帧，720P60 与 1080P 不支持（播放器拒绝 >1280×720）；当前板卡无声卡，仅视频
 - ✅ **NEON SNAKE 霓虹贪吃蛇**：滑动/方向键控制、随机障碍物、脉冲能量食物、粒子/冲击波、暂停/重开、最高分持久化
 - ✅ **ANGRY BIRDS 愤怒的小鸟**：3 关（木/冰/石结构）、拖拽弹弓 + 实时弹道预览、120Hz 固定步长物理、可破坏方块/绿猪、木屑/冰晶/石屑/粒子与冲击波、RESTART/MENU、关卡推进与失败重试
 - ✅ **确定性纯逻辑核心**：`snake-core` / `angry-core` 无 LVGL/硬件依赖，主机单元测试各 10 个，共 20 个通过
@@ -172,7 +173,7 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 - 可执行文件：`/usr/bin/easyhmi-launcher`；源码：`crates/launcher`（`render.rs` 软件像素渲染、`ui.rs` 手势/屏幕状态机、`calc.rs` 计算器、`calendar.rs` 日历）
 - 双页 800×480 桌面：
   - **第 1 页（首页）**：状态栏（9:41 / 信号 / Wi-Fi / 电池）、搜索栏 “Search apps, games & more”、天气组件（24°C Sunny · Hefei, clear sky）、15 个标准应用风格图标（Clock、Calendar、Weather、Calculator、Music、Settings、Files、Maps、Play Store、Email、Notes、Recorder、Contacts、**NEON SNAKE**、**ANGRY BIRDS**）
-  - **第 2 页（Tools & widgets）**：向左滑动进入；包含日历议程小组件（29 DEC TUESDAY + 3 条日程）、天气小组件（太阳/云 + 24°C + 高低温）、7 个工具应用（Browser、Wallet、Translate、Podcast、Radio、Compass、Fitness）
+  - **第 2 页（Tools & widgets）**：向左滑动进入；包含日历议程小组件（29 DEC TUESDAY + 3 条日程）、天气小组件（太阳/云 + 24°C + 高低温）、7 个工具应用（Browser、Wallet、Translate、**Video**、Radio、Compass、Fitness）
   - 两页共享底部 5 图标 Dock（Phone、Messages、Chrome、Camera、Gallery）与三键导航栏（返回/主页/多任务）；页面指示点实时反映当前页
 - 屏幕滑动切换：在桌面任意区域左右滑动即可拖动页面，松手超过 92px 阈值翻页，带 190ms ease-out 回弹动画与首尾页阻尼；滑动过程中不触发图标点击
 - 内置小应用（点击图标进入，均带应用栏返回键与底部三键导航）：
@@ -186,9 +187,10 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
   - **Recorder**：录音按钮状态切换 + 实时计时（方形停止图标）
   - **Files**：存储占用进度条 + 5 个分类列表
   - **Maps**：手绘合肥地图、定位针与地点卡片
-  - **其余标准应用**（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Podcast、Radio、Compass、Fitness）：进入统一的 Material 风格模拟应用页，展示应用大图标、名称、简介与 `SIMULATED SYSTEM APP` 标识
+  - **其余标准应用**（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Radio、Compass、Fitness）：进入统一的 Material 风格模拟应用页，展示应用大图标、名称、简介与 `SIMULATED SYSTEM APP` 标识
+  - **Video**：不打开模拟页，而是由启动器释放 DRM 后运行独立视频播放器 `/usr/bin/easyhmi-video`；EOF 或触摸退出后回到第 2 页
 - 游戏入口：点击第 1 页第三行右侧的 **NEON SNAKE** 或 **ANGRY BIRDS** 图标进入游戏；游戏内右侧 **MENU** 按钮退出并返回桌面；启动器先释放 DRM Master 再运行游戏，游戏退出后重新初始化并回到原页面
-- 内存：桌面 VmRSS ≈ 9.0–9.1 MiB（9,176–9,344 KiB；双页画布 + 小应用画布驻留内存）；性能负荷实测见 `docs/launcher-performance.md`
+- 内存：桌面 VmRSS ≈ 9.2–9.3 MiB（约 9,372–9,480 KiB；加入 Video 入口与页面恢复后实测）；性能负荷实测见 `docs/launcher-performance.md`
 
 ![模拟 Android 桌面首页（easyhmi-launcher）](generated/screenshots/easyhmi-launcher.png)
 
@@ -197,6 +199,26 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 | Calendar 小应用 | Calculator 小应用 |
 | --- | --- |
 | ![Calendar 小应用](generated/screenshots/easyhmi-calendar.png) | ![Calculator 小应用](generated/screenshots/easyhmi-calculator.png) |
+
+### 视频播放器（easyhmi-video）
+
+- 可执行文件：`/usr/bin/easyhmi-video`；源码：`native/video-player/main.c`；入口：桌面第 2 页 **Video** 图标或命令行
+- 管路：TF 卡视频 → FFmpeg 6.1.2 最小静态库（仅 H.264/MJPEG 软解 + mov/matroska/avi/mjpeg/h264 解复用）→ yuv420p 打包到 CMA dma-buf → RGA `improcess` 转 BGRA8888 并 1280×720→800×450 等比缩放（上下 15px 黑边）→ DRM dumb buffer 双缓冲 + Page Flip
+- 硬件事实：RK3506 无 VPU/硬件视频解码，只有 RGA2；RGA 无 IOMMU，必须使用 `/dev/dma_heap/linux,cma` 物理连续缓冲
+- TF 卡：`/dev/mmcblk0p1`（约 14.8GiB FAT32）挂载 `/mnt/sdcard`，测试片源位于 `/mnt/sdcard/video/`
+- 播放器参数：`--loop`、`--touch-exit`、`--no-sync`、`--threads N`（默认 2）、`--frames N`、`--dump FILE.ppm`、`--list`；无参数自动发现 `/mnt/sdcard/video` 或 `/mnt/sdcard` 下首个视频
+- 安全限制：编码仅启用 H.264/MJPEG；分辨率 >1280×720 在初始化解码/DRM 前直接拒绝，避免 97MB 内存板卡 OOM
+- 实测同步播放（默认 2 线程）：
+  - H.264 Baseline 720P30 1.5Mbps：240/240 帧，0 丢帧，avg 29.94fps，CPU 85.7% 单核，RSS 20–21MB
+  - H.264 Main 720P30 2.5Mbps：240/240 帧，0 丢帧，avg 29.83fps
+  - MJPEG 720P30 9.8Mbps：240/240 帧，0 丢帧，avg 29.99fps
+  - H.264 High 720P30 4Mbps：240/240 帧，0 丢帧，avg 29.83fps（CPU 142.2% 单核，RSS 24–27MB，余量较小）
+  - 720P60：仅约 42fps 吞吐，实时播放大量丢帧，不支持；1080P：RGA 失败且内存风险高，不支持
+- 音频：当前内核/设备树无声卡（`/proc/asound/cards` = `no soundcards`），本次仅实现视频；音频需先补齐 codec 驱动与 ALSA
+- 构建/部署：`scripts/build-ffmpeg-arm.sh` → `scripts/build-video-player.sh` → `scripts/deploy-video-player.sh`；`scripts/gen-video-test-assets.sh --push` 生成并推送测试片源；`scripts/deploy-easyhmi-panel.sh` 一并部署播放器
+- 详细记录：`docs/video-playback.md`；原始数据：`docs/perf/rk3506-video-perf.json`
+
+![720P H.264 解码首帧（RGA 缩放输出到 800×480）](generated/screenshots/video-720p.png)
 
 ### NEON SNAKE（霓虹贪吃蛇）
 
@@ -285,7 +307,8 @@ adb shell /etc/init.d/S99easyhmi-launcher restart
 | 桌面/小应用/游戏真机体验 | 双页滑动切页、桌面点击游戏图标启动、游戏内 MENU 返回桌面均通过（ADB 注入触摸验证）；Calendar / Calculator / Clock / Weather / Notes / Music / Settings / Recorder / Files / Maps 与模拟应用页通过快照脚本逐项验证 | `docs/opengame-fusion-step2.md` |
 | LVGL 快照 | `generated/screenshots/*.png` | `easyhmi-launcher` / `easyhmi-home-tools` / `easyhmi-calendar` / `easyhmi-calculator` / `neon-snake-play` / `angry-birds-drag` |
 | 启动器性能负荷 | 待机 0.60% 单核；连续滑页 28.25%/峰值 47.46%；计算器连续输入 44.82%/峰值 69.93%（约 5.3 次/秒）；冷启动就绪 0.49–0.54s；SoC 最高 45.6°C | `docs/launcher-performance.md` |
-| 运行内存 | 桌面 VmRSS 9,176–9,344 KiB（约 9.0–9.1 MiB，单线程）；游戏约 6.7–7.5MB | `adb shell` `/proc/<pid>/status` |
+| 视频播放（720P30） | H.264 Baseline/Main、MJPEG、High 4Mbps 均 0 丢帧；720P60/1080P 不支持；播放器接管 DRM 并在 EOF 后恢复桌面第 2 页（连续两次验证） | `docs/video-playback.md` |
+| 运行内存 | 桌面 VmRSS 约 9.2–9.3 MiB（9,372–9,480 KiB，单线程）；视频播放 RSS 20–27MB（2 线程）；游戏约 6.7–7.5MB | `adb shell` `/proc/<pid>/status` |
 
 ## 项目结构
 
@@ -298,6 +321,7 @@ easyhmi/
 │   ├── angry-core/                  # 愤怒小鸟纯物理/关卡 + 10 单测
 │   ├── angry-game/                  # ANGRY BIRDS（render/ui/main）
 │   └── launcher/                    # 模拟 Android 桌面 + 内置小应用（render/ui/calc/calendar/main）
+├── native/video-player/             # 独立视频播放器（FFmpeg 软解 + RGA + DRM）
 ├── mcp/                             # easyhmi-mcp（Python stdlib MCP server + README）
 ├── agents/skills/easyhmi-game/      # AI 游戏开发 Skill + references + PROVENANCE
 ├── targets/rk3506/                  # device-capability.json、lv_conf.h、目标说明
@@ -305,7 +329,8 @@ easyhmi/
 ├── scenes/                          # angry_birds.json 场景 DSL 示例
 ├── scripts/                         # 环境/构建/部署/探针脚本
 ├── tests/hardware/                  # C 硬件探针（DRM + evdev）
-├── docs/                            # 环境/硬件/游戏/OpenGame 融合文档
+├── docs/                            # 环境/硬件/游戏/视频播放/OpenGame 融合文档
+├── docs/perf/                       # 启动器与视频播放性能原始数据 JSON
 ├── generated/screenshots/           # LVGL 快照 PNG
 ├── architecture-design-philosophy.md# 架构图设计哲学（Porcelain Strata）
 ├── easyhmi-architecture.png         # 1920×1280 技术架构图
@@ -324,6 +349,7 @@ easyhmi/
 - `docs/opengame-fusion-step1.md` — OpenGame 融合第一步
 - `docs/opengame-fusion-step2.md` — 融合第二步（模拟 Android 桌面 + MCP）
 - `docs/launcher-performance.md` — RK3506 启动器性能负荷实测（CPU/内存/启动/频率/温度）
+- `docs/video-playback.md` — RK3506 视频播放验证（720P 软解 + RGA + DRM、性能负荷与边界）
 - `mcp/README.md` — MCP 工具与宿主配置
 - `targets/rk3506/device-capability.json` — 设备能力真值
 - `scenes/angry_birds.json` — 场景 DSL 示例

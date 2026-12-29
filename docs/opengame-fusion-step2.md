@@ -13,19 +13,20 @@
   - 标准应用风格模拟：Clock（表盘）、Calendar（日历页 29）、Weather（太阳云）、Calculator（深色计算器 + LED 数字）、Music（粉红音符）、Settings（齿轮）、Files（蓝色文件夹）、Maps（地图 + 红色图钉）、Play Store（彩色三角）、Email（蓝底信封）、Notes（黄色便签）、Recorder（红色麦克风）、Contacts（蓝底联系人头像）
   - 游戏入口（第三行右侧）：**NEON SNAKE**（霓虹网格 + 发光绿蛇 + 能量点）、**ANGRY BIRDS**（天空/草地 + 弹弓 + 红鸟 + 绿猪）
 - Dock 5 图标（56px）：Phone（绿色听筒）、Messages（蓝色气泡）、Chrome（红黄绿圆环 + 蓝心）、Camera（深色机身 + 镜头）、Gallery（四色风车）
-- 第 2 页新增 7 个工具图标：Browser（地球）、Wallet（钱包）、Translate（A/文字气泡）、Podcast（广播）、Radio（收音机）、Compass（指南针）、Fitness（爱心），以及日历议程/天气两个可点击小组件
+- 第 2 页新增 7 个工具图标：Browser（地球）、Wallet（钱包）、Translate（A/文字气泡）、**Video**（视频播放器入口）、Radio（收音机）、Compass（指南针）、Fitness（爱心），以及日历议程/天气两个可点击小组件
 - 屏幕滑动切换：全屏透明触摸层统一处理 PRESSED / PRESSING / RELEASED；桌面水平拖动时两页画布随手指移动（首尾页 1/3 阻尼），松手按 92px 阈值翻页并以 190ms ease-out 动画吸附；滑动过程不触发点击
 - 内置小应用（进入后隐藏桌面容器、显示 app 画布与 LVGL 标签层；点击应用栏返回或底部导航返回桌面并恢复进入前的页面）：
   - Calendar：月视图（`calendar.rs` 计算闰年/月天数/星期，Sakamoto 算法），前后翻月、点选日期、今日 29 日高亮
   - Calculator：`calc.rs` 四则运算状态机（连续运算、小数、百分号、正负号、退格、除零 Error），深色 Material 键位
   - Clock（表盘 + 世界时钟）、Weather（主卡 + 逐小时 + 5 日）、Notes（双栏便签选择）、Music（播放/暂停切换）、Settings（4 个开关）、Recorder（开始/停止 + 实时计时）、Files、Maps
-  - 其他标准应用（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Podcast、Radio、Compass、Fitness）进入统一模拟应用页
-- 游戏入口：点击第 1 页 **NEON SNAKE** / **ANGRY BIRDS** 图标后释放 LVGL/DRM Master → 等待运行子进程游戏 → 游戏退出后重新初始化并回到桌面原页面
+  - 其他标准应用（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Radio、Compass、Fitness）进入统一模拟应用页
+- 游戏/视频入口：点击第 1 页 **NEON SNAKE** / **ANGRY BIRDS** 或第 2 页 **Video** 图标后释放 LVGL/DRM Master → 等待运行子进程（游戏或 `/usr/bin/easyhmi-video`）→ 子进程退出后重新初始化并恢复进入前的桌面页（实测连续两次从第 2 页启动视频播放、EOF 后返回第 2 页）
+- 独立视频播放器 `/usr/bin/easyhmi-video`：TF 卡 720P H.264/MJPEG 软解 + RGA 缩放 + DRM 双缓冲；详见证 `docs/video-playback.md`
 - 两个游戏都保留侧栏 **MENU** 按钮（44px 触控高度），点击退出回桌面：
   - NEON SNAKE 重新排布侧栏以容纳 MENU（保留 D-pad、分数、最高分、速度）
   - ANGRY BIRDS 将 RESTART 与 MENU 并排放在侧栏底部
 - 部署脚本：`scripts/deploy-easyhmi-panel.sh`（自动构建并部署桌面启动器 + 两个游戏，停止旧 DRM 应用并启动桌面）
-- 桌面实测内存：VmRSS 9,176–9,344 KiB（约 9.0–9.1 MiB；双页画布 + 小应用画布）；截图见 `generated/screenshots/easyhmi-launcher.png`、`easyhmi-home-tools.png`、`easyhmi-calendar.png`、`easyhmi-calculator.png`
+- 桌面实测内存：性能采样版本 VmRSS 9,176–9,344 KiB；加入 Video 入口与页面恢复后约 9,372–9,480 KiB（约 9.2–9.3 MiB）；截图见 `generated/screenshots/easyhmi-launcher.png`、`easyhmi-home-tools.png`、`easyhmi-calendar.png`、`easyhmi-calculator.png`
 - 性能负荷实测（CPU/内存/启动/频率/温度）见 `docs/launcher-performance.md` 与原始数据 `docs/perf/rk3506-launcher-perf.json`
 - 真机验证（ADB 注入 `/dev/input/event0` 触摸序列）：左滑 (700,220)→(100,220) 后页面切到第 2 页，此时点击 (552,284) 不再启动游戏（进入 Radio 模拟应用）；点击底部 Home (400,461) 回首页、右滑回第 1 页后点击 NEON SNAKE (552,284) → 启动 `/usr/bin/neon-snake`，点击游戏 MENU (716,410) → 返回桌面；日志与进程切换均正常
 - 快照脚本验证（`EASYHMI_VIEW` + `EASYHMI_QA_TAPS` 回放点击）：左右滑动切页、Calendar 翻月到 2027-01 并选中 15 日、Calculator 输入 `12 + 30 =` 得到 `42`、Notes 切换、Music 播放、Settings 开关、Recorder 计时 00:02、第 2 页小组件进入 Calendar、模拟应用页返回第 2 页均通过

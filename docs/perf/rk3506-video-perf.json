@@ -1,0 +1,244 @@
+{
+  "test_date": "2026-12-29",
+  "device": {
+    "soc": "Rockchip RK3506G",
+    "cpu": "3x Cortex-A7 (ARMv7 rev5, NEON/VFPv4) up to 1608 MHz",
+    "mem_total_kib": 99724,
+    "kernel": "6.1.118",
+    "display": "DRM /dev/dri/card0 DPI-1 800x480@73.09Hz",
+    "video_hw": "none (no /dev/video*, /dev/mpp*, /dev/media*; no VPU/VDEC in dmesg/devicetree)",
+    "rga": "/dev/rga (RGA2), librga.so 2.1.0, no IOMMU -> CMA dma-buf required",
+    "sound": "no soundcards (/proc/asound/cards); /dev/snd/timer only",
+    "tf_card": "/dev/mmcblk0p1 15554048 KiB (~14.8GiB) FAT32 mounted at /mnt/sdcard"
+  },
+  "implementation": {
+    "binary": "/usr/bin/easyhmi-video (1,947,152 bytes stripped)",
+    "decoder": "FFmpeg 6.1.2 static minimal build: decoders h264+mjpeg, demuxers mov/matroska/avi/mjpeg/h264/rawvideo, no audio",
+    "source_buffer": "CMA dma-buf via /dev/dma_heap/linux,cma (RGA NONE_MMU requires physically contiguous memory)",
+    "convert_scale": "RGA im2d YCbCr_420_P -> BGRA_8888, 1280x720 -> 800x450 letterboxed (y=15)",
+    "output": "DRM dumb buffer double buffering + page flip",
+    "launcher_entry": "Android-style home page 2 'Video' icon; launcher releases DRM, runs easyhmi-video, restores page 2 after EOF"
+  },
+  "sync_playback_threads2": [
+    {
+      "file": "h264_baseline_720p30.mp4",
+      "codec": "h264 Constrained Baseline",
+      "res": "1280x720@30",
+      "bitrate_kbps": 1523,
+      "decoded": 240,
+      "displayed": 240,
+      "dropped": 0,
+      "elapsed_ms": 8017.1,
+      "avg_fps": 29.94,
+      "rga_avg_ms": 1.73,
+      "rga_max_ms": 1.93,
+      "flip_avg_ms": 7.07,
+      "flip_max_ms": 13.91,
+      "verdict": "pass"
+    },
+    {
+      "file": "h264_main_720p30.mp4",
+      "codec": "h264 Main",
+      "res": "1280x720@30",
+      "bitrate_kbps": 2511,
+      "decoded": 240,
+      "displayed": 240,
+      "dropped": 0,
+      "elapsed_ms": 8044.3,
+      "avg_fps": 29.83,
+      "rga_avg_ms": 1.73,
+      "rga_max_ms": 1.88,
+      "flip_avg_ms": 7.34,
+      "flip_max_ms": 14.12,
+      "verdict": "pass"
+    },
+    {
+      "file": "mjpeg_720p30.avi",
+      "codec": "mjpeg",
+      "res": "1280x720@30",
+      "bitrate_kbps": 9811,
+      "decoded": 240,
+      "displayed": 240,
+      "dropped": 0,
+      "elapsed_ms": 8003.2,
+      "avg_fps": 29.99,
+      "rga_avg_ms": 1.68,
+      "rga_max_ms": 1.87,
+      "flip_avg_ms": 7.02,
+      "flip_max_ms": 13.89,
+      "verdict": "pass"
+    },
+    {
+      "file": "h264_high_4m_720p30.mp4",
+      "codec": "h264 High",
+      "res": "1280x720@30",
+      "bitrate_kbps": 4000,
+      "decoded": 240,
+      "displayed": 240,
+      "dropped": 0,
+      "elapsed_ms": 8044.4,
+      "avg_fps": 29.83,
+      "rga_avg_ms": 1.76,
+      "rga_max_ms": 2.01,
+      "flip_avg_ms": 6.79,
+      "flip_max_ms": 13.89,
+      "verdict": "pass_tight"
+    },
+    {
+      "file": "h264_high_4m_720p60.mp4",
+      "codec": "h264 High",
+      "res": "1280x720@60",
+      "bitrate_kbps": 4000,
+      "threads": 3,
+      "decoded": 480,
+      "displayed": 5,
+      "dropped": 475,
+      "elapsed_ms": 9612.8,
+      "rga_avg_ms": 1.87,
+      "rga_max_ms": 2.02,
+      "flip_avg_ms": 9.49,
+      "flip_max_ms": 13.75,
+      "verdict": "fail_realtime"
+    },
+    {
+      "file": "h264_high_4m_1080p30.mp4",
+      "codec": "h264 High",
+      "res": "1920x1080@30",
+      "bitrate_kbps": 4000,
+      "threads": 3,
+      "error": "RGA improcess failed: status=-1",
+      "verdict": "unsupported"
+    }
+  ],
+  "decode_throughput_nosync_fps": [
+    {
+      "file": "h264_baseline_720p30.mp4",
+      "threads2": 48.33,
+      "threads3": 61.56
+    },
+    {
+      "file": "h264_main_720p30.mp4",
+      "threads2": 31.9,
+      "threads3": 43.0
+    },
+    {
+      "file": "mjpeg_720p30.avi",
+      "threads2": 36.55,
+      "threads3": null
+    },
+    {
+      "file": "h264_high_4m_720p30.mp4",
+      "threads2": 32.67,
+      "threads3": 40.8
+    },
+    {
+      "file": "h264_high_4m_720p60.mp4",
+      "threads2": null,
+      "threads3": 42.17
+    },
+    {
+      "file": "h264_high_4m_1080p30.mp4",
+      "threads2": null,
+      "threads3": "failed (RGA / board unstable)"
+    }
+  ],
+  "load_samples_proc_200ms": {
+    "video_h264_baseline_720p30_threads2": {
+      "cpu_pct_avg": 85.67,
+      "cpu_pct_p95": 98.09,
+      "cpu_pct_max": 103.12,
+      "cpu_user_pct_avg": 83.51,
+      "cpu_sys_pct_avg": 2.16,
+      "threads": 3,
+      "rss_kib_avg": 20218.25,
+      "rss_kib_max": 21512,
+      "voluntary_cs_per_s": 104.1,
+      "nonvoluntary_cs_per_s": 29.5,
+      "system_cpu_busy_pct_avg": 31.67,
+      "per_core_busy_pct_avg": [
+        19.93,
+        39.81,
+        35.37
+      ],
+      "mem_available_kib_start": 13096,
+      "mem_available_kib_end": 12944,
+      "freq_mhz_avg": [
+        1413.0,
+        1417.5,
+        1432.8
+      ],
+      "freq_mhz_max": [
+        1608,
+        1608,
+        1608
+      ],
+      "thermal_c_start_max_end": [
+        45.629,
+        47.88,
+        44.503
+      ]
+    },
+    "video_h264_high_4m_720p30_threads2": {
+      "cpu_pct_avg": 142.17,
+      "cpu_pct_p95": 161.52,
+      "cpu_pct_max": 167.66,
+      "threads": 3,
+      "rss_kib_avg": 24520.5,
+      "rss_kib_max": 26648,
+      "system_cpu_busy_pct_avg": 51.07,
+      "per_core_busy_pct_avg": [
+        39.42,
+        45.96,
+        67.78
+      ],
+      "mem_available_kib_start": 7440,
+      "mem_available_kib_end": 7480,
+      "thermal_c_max": 47.88,
+      "note": "MemAvailable sampled while Python perf probe also running; without probe ~12MB"
+    },
+    "video_h264_high_4m_720p30_threads3": {
+      "cpu_pct_avg": 154.6,
+      "cpu_pct_p95": 206.54,
+      "cpu_pct_max": 323.27,
+      "threads": 4,
+      "rss_kib_avg": 28230.872,
+      "rss_kib_max": 30352,
+      "system_cpu_busy_pct_avg": 56.08,
+      "per_core_busy_pct_avg": [
+        51.14,
+        50.89,
+        66.28
+      ],
+      "mem_available_kib_start": 4408,
+      "mem_available_kib_end": 3848,
+      "freq_mhz_avg": [
+        1574.8,
+        1574.8,
+        1572.9
+      ],
+      "thermal_c_start_max_end": [
+        47.317,
+        49.01,
+        46.754
+      ],
+      "note": "higher memory pressure; 6 frames dropped in one loop under probe; not default"
+    }
+  },
+  "end_to_end": {
+    "launcher_log": [
+      "Launching VIDEO PLAYER (/usr/bin/easyhmi-video) from page 1",
+      "PLAYER_SUMMARY: ... h264 1280x720 ... decoded=240 displayed=240 dropped=0 elapsed_ms=8003.4 avg_fps=29.99 ...",
+      "VIDEO PLAYER exited: Some(0)",
+      "EASYHMI LAUNCHER restored page 1"
+    ],
+    "repeat_playback_verified": true,
+    "auto_discovered_file": "/mnt/sdcard/video/h264_baseline_720p30.mp4"
+  },
+  "safety_guard": "Player rejects any video larger than 1280x720 before allocating decode/DRM/RGA resources. Verified after power cycle with final build: 1080P file rejected with RC=1 and no DRM setup; 720P30 desktop->Video->EOF->page2 flow re-verified twice with 0 dropped frames (240/240).",
+  "notes": [
+    "No ALSA sound card exists in the current kernel/rootfs, so playback verification is video-only.",
+    "All 720P30 test clips passed sync playback with 0 dropped frames using default threads=2.",
+    "Recommended: H.264 Baseline/Main <=2.5Mbps or MJPEG 720P30; High 4Mbps works but has small CPU headroom; 720P60 and 1080P are not supported.",
+    "After the 1080P no-sync stress caused ADB/USB disconnect, the board was power-cycled, the final guard build was deployed, and both the 1080P rejection and two 720P30 end-to-end runs were re-verified."
+  ]
+}

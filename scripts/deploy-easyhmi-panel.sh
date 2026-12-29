@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
-# 构建并部署 EASYHMI 游戏面板、NEON SNAKE、ANGRY BIRDS 到 RK3506，启动面板
+# 构建并部署模拟 Android 桌面、NEON SNAKE、ANGRY BIRDS、视频播放器到 RK3506，启动桌面
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/env-rk3506.sh"
 cargo build --release --target armv7-unknown-linux-gnueabihf --manifest-path "$ROOT/Cargo.toml" >/dev/null
+"$ROOT/scripts/build-video-player.sh" >/dev/null
 STRIP="$EASYHMI_TOOLCHAIN/bin/arm-buildroot-linux-gnueabihf-strip"
 REL="$ROOT/target/armv7-unknown-linux-gnueabihf/release"
 cp "$REL/easyhmi-launcher" /tmp/easyhmi-launcher
 cp "$REL/snake-game" /tmp/neon-snake
 cp "$REL/angry-birds" /tmp/angry-birds
-"$STRIP" /tmp/easyhmi-launcher /tmp/neon-snake /tmp/angry-birds
-echo "Deploying EasyHMI Arcade panel + games to RK3506 via ADB..."
+cp "$REL/easyhmi-video" /tmp/easyhmi-video
+"$STRIP" /tmp/easyhmi-launcher /tmp/neon-snake /tmp/angry-birds /tmp/easyhmi-video
+echo "Deploying EasyHMI desktop + games + video player to RK3506 via ADB..."
 adb push /tmp/easyhmi-launcher /usr/bin/easyhmi-launcher >/dev/null
 adb push /tmp/neon-snake /usr/bin/neon-snake >/dev/null
 adb push /tmp/angry-birds /usr/bin/angry-birds >/dev/null
+adb push /tmp/easyhmi-video /usr/bin/easyhmi-video >/dev/null
 adb shell '
-  chmod +x /usr/bin/easyhmi-launcher /usr/bin/neon-snake /usr/bin/angry-birds
-  for name in easyhmi-launcher neon-snake angry-birds snake-game; do
+  chmod +x /usr/bin/easyhmi-launcher /usr/bin/neon-snake /usr/bin/angry-birds /usr/bin/easyhmi-video
+  for name in easyhmi-launcher neon-snake angry-birds snake-game easyhmi-video; do
     pid=$(pidof $name 2>/dev/null || true)
     [ -n "$pid" ] && kill $pid 2>/dev/null || true
   done

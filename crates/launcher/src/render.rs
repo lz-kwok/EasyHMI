@@ -40,7 +40,7 @@ pub enum AppKind {
     Browser,
     Wallet,
     Translate,
-    Podcast,
+    Video,
     Radio,
     Compass,
     Fitness,
@@ -157,8 +157,8 @@ pub const TOOLS_APPS: [AppDef; 7] = [
         kind: AppKind::Translate,
     },
     AppDef {
-        name: "Podcast",
-        kind: AppKind::Podcast,
+        name: "Video",
+        kind: AppKind::Video,
     },
     AppDef {
         name: "Radio",
@@ -1129,7 +1129,7 @@ fn draw_icon(buf: &mut [u32], w: i32, h: i32, cx: i32, cy: i32, size: i32, kind:
         AppKind::Browser => (0x4FB7F5, 0x1565C0),
         AppKind::Wallet => (0x49D6A4, 0x0E8A64),
         AppKind::Translate => (0x6FB5FF, 0x1D5FC4),
-        AppKind::Podcast => (0xB28CFF, 0x6A3FCB),
+        AppKind::Video => (0xFF7373, 0xB71C1C),
         AppKind::Radio => (0xFFB36B, 0xD9571C),
         AppKind::Compass => (0xFF8A7A, 0xC6342B),
         AppKind::Fitness => (0x6EE7A8, 0x0F9D6A),
@@ -2420,50 +2420,54 @@ fn draw_symbol(buf: &mut [u32], w: i32, h: i32, cx: f32, cy: f32, s: f32, kind: 
                 draw_line_thick(buf, w, h, cx + 0.5 * u, ly, rx, ly, 1.8 * u, 0x1D5FC4, 235);
             }
         }
-        AppKind::Podcast => {
-            let white = 0xF9F5FF;
-            fill_circle(buf, w, h, cx, cy - 4.0 * u, 5.2 * u, white, 255);
+        AppKind::Video => {
+            let white = 0xFFF8F8;
+            // Video camera body.
             fill_round_rect(
                 buf,
                 w,
                 h,
-                cx - 3.0 * u,
-                cy - 2.0 * u,
-                6.0 * u,
-                20.0 * u,
-                3.0 * u,
+                cx - 25.0 * u,
+                cy - 15.0 * u,
+                36.0 * u,
+                30.0 * u,
+                7.0 * u,
                 white,
-                0xEADFFF,
+                0xFFE3E3,
                 255,
             );
-            for &(r1, r2, a) in &[(15.0f32, 12.4f32, 238u8), (23.0f32, 20.4f32, 212u8)] {
-                fill_arc(
-                    buf,
-                    w,
-                    h,
-                    cx,
-                    cy + 6.0 * u,
-                    r1 * u,
-                    r2 * u,
-                    38.0,
-                    142.0,
-                    white,
-                    a,
-                );
-                fill_arc(
-                    buf,
-                    w,
-                    h,
-                    cx,
-                    cy + 6.0 * u,
-                    r1 * u,
-                    r2 * u,
-                    218.0,
-                    322.0,
-                    white,
-                    a,
-                );
-            }
+            // Lens / camera head on the right.
+            fill_triangle(
+                buf,
+                w,
+                h,
+                (cx + 9.0 * u, cy - 6.0 * u),
+                (cx + 25.0 * u, cy - 15.0 * u),
+                (cx + 25.0 * u, cy + 15.0 * u),
+                white,
+                255,
+            );
+            fill_triangle(
+                buf,
+                w,
+                h,
+                (cx + 9.0 * u, cy + 6.0 * u),
+                (cx + 25.0 * u, cy - 15.0 * u),
+                (cx + 25.0 * u, cy + 15.0 * u),
+                0xFFE3E3,
+                255,
+            );
+            // Play triangle cut into the camera body.
+            fill_triangle(
+                buf,
+                w,
+                h,
+                (cx - 12.0 * u, cy - 8.5 * u),
+                (cx - 12.0 * u, cy + 8.5 * u),
+                (cx + 2.0 * u, cy),
+                0xC62828,
+                255,
+            );
         }
         AppKind::Radio => {
             let white = 0xFFF8F2;
@@ -2719,7 +2723,7 @@ pub fn app_title(kind: AppKind) -> &'static str {
         AppKind::Browser => "Browser",
         AppKind::Wallet => "Wallet",
         AppKind::Translate => "Translate",
-        AppKind::Podcast => "Podcast",
+        AppKind::Video => "Video",
         AppKind::Radio => "Radio",
         AppKind::Compass => "Compass",
         AppKind::Fitness => "Fitness",
@@ -2796,11 +2800,11 @@ pub fn generic_app_text(kind: AppKind) -> (&'static str, &'static str, &'static 
             "Good morning  ->  Buenos dias\nThank you  ->  Gracias",
             0x1D5FC4,
         ),
-        AppKind::Podcast => (
-            "Podcasts",
-            "3 subscriptions",
-            "Embedded Weekly  |  Episode 42\nMaker Stories  |  Episode 18",
-            0x6A3FCB,
+        AppKind::Video => (
+            "Video Player",
+            "TF card 720P playback",
+            "Plays H.264/MJPEG videos from /mnt/sdcard/video\nwith FFmpeg software decode + RGA + DRM.",
+            0xC62828,
         ),
         AppKind::Radio => (
             "FM Radio",

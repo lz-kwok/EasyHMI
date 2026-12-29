@@ -10,10 +10,15 @@ use std::thread;
 use std::time::Duration;
 use ui::{Ui, UiEvent, take_events};
 
-const GAME_PATHS: [&str; 2] = ["/usr/bin/neon-snake", "/usr/bin/angry-birds"];
-const GAME_NAMES: [&str; 2] = ["NEON SNAKE", "ANGRY BIRDS"];
+const GAME_PATHS: [&str; 3] = [
+    "/usr/bin/neon-snake",
+    "/usr/bin/angry-birds",
+    "/usr/bin/easyhmi-video",
+];
+const GAME_NAMES: [&str; 3] = ["NEON SNAKE", "ANGRY BIRDS", "VIDEO PLAYER"];
 
 fn main() {
+    let mut return_page = 0usize;
     loop {
         rs_lvgl::init();
 
@@ -46,6 +51,10 @@ fn main() {
 
         let scr = unsafe { sys::lv_display_get_screen_active(disp) };
         let mut ui = unsafe { Ui::new(scr) };
+        if return_page != 0 {
+            ui.set_page(return_page);
+            println!("EASYHMI LAUNCHER restored page {}", return_page);
+        }
         if let Ok(view) = std::env::var("EASYHMI_VIEW") {
             ui.debug_view(&view);
         }
@@ -87,7 +96,11 @@ fn main() {
         }
 
         let idx = selection.unwrap();
-        println!("Launching {} ({})", GAME_NAMES[idx], GAME_PATHS[idx]);
+        return_page = ui.current_page();
+        println!(
+            "Launching {} ({}) from page {}",
+            GAME_NAMES[idx], GAME_PATHS[idx], return_page
+        );
 
         // Release DRM Master / LVGL before transferring ownership to the game process.
         unsafe {
@@ -101,7 +114,7 @@ fn main() {
             Err(e) => eprintln!("Failed to launch {}: {e}", GAME_PATHS[idx]),
         }
         thread::sleep(Duration::from_millis(200));
-        // Loop re-initializes LVGL/DRM and shows the panel again.
+        // Loop re-initializes LVGL/DRM and restores the home page.
     }
 }
 

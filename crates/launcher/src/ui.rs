@@ -27,6 +27,7 @@ const PAGE_W: i32 = SCREEN_W;
 const PAGE_COUNT: usize = 2;
 const GAME_SNAKE: usize = 0;
 const GAME_BIRDS: usize = 1;
+const GAME_VIDEO: usize = 2;
 
 #[derive(Clone, Copy, Debug)]
 pub enum UiEvent {
@@ -127,9 +128,9 @@ unsafe fn set_label_text(label: *mut sys::lv_obj_t, text: &str) {
     }
 }
 
-unsafe fn active_point() -> Option<(i32, i32)> {
+unsafe fn event_point(ev: *mut sys::lv_event_t) -> Option<(i32, i32)> {
     unsafe {
-        let indev = sys::lv_indev_active();
+        let indev = sys::lv_event_get_indev(ev);
         if indev.is_null() {
             return None;
         }
@@ -141,16 +142,14 @@ unsafe fn active_point() -> Option<(i32, i32)> {
 
 unsafe extern "C" fn touch_cb(ev: *mut sys::lv_event_t) {
     let code = unsafe { sys::lv_event_get_code(ev) };
-    let Some((x, y)) = (unsafe { active_point() }) else {
+    let Some((x, y)) = (unsafe { event_point(ev) }) else {
         return;
     };
     if code == sys::lv_event_code_t_LV_EVENT_PRESSED {
         push_event(UiEvent::PointerDown(x, y));
     } else if code == sys::lv_event_code_t_LV_EVENT_PRESSING {
         push_event(UiEvent::PointerMove(x, y));
-    } else if code == sys::lv_event_code_t_LV_EVENT_RELEASED
-        || code == sys::lv_event_code_t_LV_EVENT_PRESS_LOST
-    {
+    } else if code == sys::lv_event_code_t_LV_EVENT_RELEASED {
         push_event(UiEvent::PointerUp(x, y));
     }
 }
@@ -317,7 +316,6 @@ impl Ui {
                 sys::lv_event_code_t_LV_EVENT_PRESSED,
                 sys::lv_event_code_t_LV_EVENT_PRESSING,
                 sys::lv_event_code_t_LV_EVENT_RELEASED,
-                sys::lv_event_code_t_LV_EVENT_PRESS_LOST,
             ] {
                 sys::lv_obj_add_event_cb(touch, Some(touch_cb), code, std::ptr::null_mut());
             }
@@ -542,7 +540,10 @@ impl Ui {
             }
             for (i, app) in TOOLS_APPS.iter().enumerate() {
                 if in_rect(x, y, tools_cell_rect(i)) {
-                    self.open_app(app.kind);
+                    match app.kind {
+                        AppKind::Video => return Some(GAME_VIDEO),
+                        kind => self.open_app(kind),
+                    }
                     return None;
                 }
             }
@@ -662,6 +663,23 @@ impl Ui {
         }
     }
 
+    pub fn current_page(&self) -> usize {
+        self.page
+    }
+
+    /// Restore the home page after returning from an external app/game.
+    pub fn set_page(&mut self, page: usize) {
+        let page = page.min(PAGE_COUNT - 1);
+        self.finish_anim();
+        self.page = page;
+        self.scroll_x = -(page as i32) * PAGE_W;
+        self.anim = None;
+        unsafe {
+            self.position_pages();
+            sys::lv_obj_invalidate(self.home_strip);
+        }
+    }
+
     /// QA/snapshot helper: jump directly to a home page or mini app.
     pub fn debug_view(&mut self, view: &str) {
         let kind = match view.to_ascii_lowercase().as_str() {
@@ -686,7 +704,7 @@ impl Ui {
             "browser" => Some(AppKind::Browser),
             "wallet" => Some(AppKind::Wallet),
             "translate" => Some(AppKind::Translate),
-            "podcast" => Some(AppKind::Podcast),
+            "video" => Some(AppKind::Video),
             "radio" => Some(AppKind::Radio),
             "compass" => Some(AppKind::Compass),
             "fitness" => Some(AppKind::Fitness),
