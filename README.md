@@ -29,7 +29,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 ## 功能特性
 
 - ✅ **双页模拟 Android 桌面启动器**：800×480 两页桌面，支持左右滑动切页（拖动跟手 + 190ms ease-out 回弹动画 + 首尾页阻尼）；第 1 页为状态栏/搜索栏/天气组件 + 15 个应用图标，第 2 页为日历议程/天气小组件 + 7 个工具应用，两页共享底部 5 图标 Dock 与三键导航栏；内置 Calendar（翻月/选日）、Calculator（四则运算）、Clock（表盘/世界时钟）、Weather、Notes、Music、Settings、Recorder（计时）、Files、Maps 等可交互小应用，其余标准应用进入统一模拟应用页；桌面游戏图标启动 NEON SNAKE / ANGRY BIRDS，游戏内 MENU 退出后自动回到桌面
-- ✅ **视频文件列表 + 独立播放器（easyhmi-video）**：桌面点击 **Video** 先进入启动器内的视频文件列表（递归扫描 `/mnt/sdcard/video` 与 TF 卡根目录，显示文件名、相对路径、大小，每页 5 项支持翻页，空列表有提示）；点击文件后以该路径启动 `/usr/bin/easyhmi-video`，播放结束/退出后回到文件列表；最小 FFmpeg 6.1.2 软解（H.264/MJPEG，无 VPU）+ RGA YUV420P→BGRA8888/720P→800×450 等比缩放 + DRM 双缓冲异步 Page Flip；H.264 Baseline/Main/MJPEG 720P30 实测 0 丢帧，720P60 与 1080P 不支持（播放器拒绝 >1280×720）；当前板卡无声卡，仅视频
+- ✅ **视频文件列表 + 独立播放器（easyhmi-video）**：桌面点击 **Video** 先进入启动器内的视频文件列表（递归扫描 `/mnt/sdcard/video` 与 TF 卡根目录，显示文件名、相对路径、大小，每页 5 项支持翻页，空列表有提示）；点击文件后以该路径启动 `/usr/bin/easyhmi-video`，播放结束/退出后回到文件列表；播放中触摸唤出底部控制条（3 秒自动隐藏）：**Back 返回文件列表、中央按钮暂停/继续播放**，暂停时显示 `PAUSED` 徽标且画面定格，继续后音画时间线顺延不丢帧；最小 FFmpeg 6.1.2 软解（H.264/MJPEG，无 VPU）+ RGA YUV420P→BGRA8888/720P→800×450 等比缩放 + DRM 双缓冲异步 Page Flip；H.264 Baseline/Main/MJPEG 720P30 实测 0 丢帧，720P60 与 1080P 不支持（播放器拒绝 >1280×720）；当前板卡无声卡，仅视频
 - ✅ **NEON SNAKE 霓虹贪吃蛇**：滑动/方向键控制、随机障碍物、脉冲能量食物、粒子/冲击波、暂停/重开、最高分持久化
 - ✅ **ANGRY BIRDS 愤怒的小鸟**：3 关（木/冰/石结构）、拖拽弹弓 + 实时弹道预览、120Hz 固定步长物理、可破坏方块/绿猪、木屑/冰晶/石屑/粒子与冲击波、RESTART/MENU、关卡推进与失败重试
 - ✅ **确定性纯逻辑核心**：`snake-core` / `angry-core` 无 LVGL/硬件依赖，主机单元测试各 10 个，共 20 个通过
@@ -203,8 +203,9 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 ### 视频播放器（easyhmi-video）
 
 - 可执行文件：`/usr/bin/easyhmi-video`；源码：`native/video-player/main.c`；入口：桌面第 2 页 **Video** 图标 → 视频文件列表 → 点击文件
+- 播放控制（OSD）：播放中触摸屏幕唤出底部半透明控制条（首次播放自动显示 3 秒，之后触摸唤出、3 秒无操作自动隐藏）；左侧 **BACK** 药丸按钮退出播放并返回上一层文件列表；中央圆形按钮切换 **暂停 / 继续**（暂停时中心显示播放三角、顶部显示 `PAUSED` 徽标、画面定格；再次点击继续并按暂停时长顺延 PTS，不产生丢帧雪崩）；控制条含进度条与 `当前时间 / 总时长`；`--dump-osd` / `--dump-paused` 可导出控制条/暂停状态截图
 - 文件列表（启动器内 `Screen::VideoList`）：扫描 `/mnt/sdcard/video`（递归）及 `/mnt/sdcard` 根目录下 `.mp4/.m4v/.mov/.mkv/.avi/.mjpeg/.mjpg/.h264`；每行显示文件名 + 相对路径 + 文件大小；当前 TF 卡 5 个视频（用户视频 + test 子目录 4 个测试片源）；支持翻页与空列表提示；点击行后把绝对路径作为参数传给播放器，播放结束自动回到该列表
-- 列表截图：`generated/screenshots/easyhmi-video-list.png`
+- 列表截图：`generated/screenshots/easyhmi-video-list.png`；播放控制条截图：`generated/screenshots/video-controls.png`；暂停状态截图：`generated/screenshots/video-paused.png`
 - 管路：TF 卡视频 → FFmpeg 6.1.2 最小静态库（仅 H.264/MJPEG 软解 + mov/matroska/avi/mjpeg/h264 解复用）→ yuv420p 打包到 CMA dma-buf → RGA `improcess` 转 BGRA8888 并 1280×720→800×450 等比缩放（上下 15px 黑边）→ DRM dumb buffer 双缓冲 + Page Flip
 - 硬件事实：RK3506 无 VPU/硬件视频解码，只有 RGA2；RGA 无 IOMMU，必须使用 `/dev/dma_heap/linux,cma` 物理连续缓冲
 - TF 卡：`/dev/mmcblk0p1`（约 14.8GiB FAT32）挂载 `/mnt/sdcard`，测试片源位于 `/mnt/sdcard/video/`
@@ -216,12 +217,16 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
   - MJPEG 720P30 9.8Mbps：240/240 帧，0 丢帧，avg 29.99fps
   - H.264 High 720P30 4Mbps：240/240 帧，0 丢帧，avg 29.83fps（CPU 142.2% 单核，RSS 24–27MB，余量较小）
   - 720P60：仅约 42fps 吞吐，实时播放大量丢帧，不支持；1080P：RGA 失败且内存风险高，不支持
-- 真实视频转码验证：`qiaohuanxin-2137766029053010377-01.mp4`（1920×1080 High + AAC，75.08s）→ `qiaohuanxin_720p30.mp4`（1280×720 Constrained Baseline 1.55Mbps，无音轨，14.5MB）放于 TF `/mnt/sdcard/video/`；从桌面 Video 图标进入列表、点击第 1 行完整播放 2252/2252 帧、0 丢帧、avg 29.98fps，EOF 后返回文件列表；随后点击 test 子目录测试片源（Baseline 8s、High 4M 8s）也各 0 丢帧并返回列表。原测试片源移至 `/mnt/sdcard/video/test/`
+- 真实视频转码验证：`qiaohuanxin-2137766029053010377-01.mp4`（1920×1080 High + AAC，75.08s）→ `qiaohuanxin_720p30.mp4`（1280×720 Constrained Baseline 1.55Mbps，无音轨，14.5MB）放于 TF `/mnt/sdcard/video/`；从桌面 Video 图标进入列表、点击第 1 行完整播放 2252/2252 帧、0 丢帧、avg 29.98fps，EOF 后返回文件列表；播放控制真机验证：暂停约 3.4s 后继续、再点 BACK 返回文件列表（`decoded=144 displayed=142 dropped=1 paused_ms=3403`，播放器退出后 `restored video list`）；test 子目录测试片源（Baseline 8s、High 4M 8s）也各 0 丢帧并返回列表
 - 音频：当前内核/设备树无声卡（`/proc/asound/cards` = `no soundcards`），本次仅实现视频；音频需先补齐 codec 驱动与 ALSA
 - 构建/部署：`scripts/build-ffmpeg-arm.sh` → `scripts/build-video-player.sh` → `scripts/deploy-video-player.sh`；`scripts/gen-video-test-assets.sh --push` 生成并推送测试片源；`scripts/deploy-easyhmi-panel.sh` 一并部署播放器
 - 详细记录：`docs/video-playback.md`；原始数据：`docs/perf/rk3506-video-perf.json`
 
 ![Video 文件列表](generated/screenshots/easyhmi-video-list.png)
+
+| 播放控制条（播放中） | 暂停状态（PAUSED） |
+| --- | --- |
+| ![播放控制条](generated/screenshots/video-controls.png) | ![暂停状态](generated/screenshots/video-paused.png) |
 
 ![720P H.264 解码首帧（RGA 缩放输出到 800×480）](generated/screenshots/video-720p.png)
 

@@ -33,9 +33,14 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
 - 文件列表扫描范围：`/mnt/sdcard/video` 递归（含 `test/` 子目录）+ `/mnt/sdcard` 根目录，扩展名 `.mp4/.m4v/.mov/.mkv/.avi/.mjpeg/.mjpg/.h264`。当前列表共 5 项：`video/qiaohuanxin_720p30.mp4`（13.9MB）与 `video/test/` 下 4 个测试片源。
 
 ![Video 文件列表](../generated/screenshots/easyhmi-video-list.png)
+- 播放控制 OSD（触摸）：
+  - 播放启动后自动显示底部控制条 3 秒；之后触摸屏幕任意位置先唤出控制条（不会误触按钮），3 秒无操作自动隐藏；暂停时控制条常驻。
+  - 底部控制条：左侧 **BACK** 按钮（退出播放并返回上一层文件列表）；中央圆形 **暂停/继续** 按钮；顶部进度条与右侧 `当前时间 / 总时长`；暂停时顶部显示 `PAUSED` 徽标并定格当前画面，中心按钮变为播放三角。
+  - 继续播放时将暂停时长累加到 PTS 时间线（`due = wall_start + (t - pts_base) + paused_total`），不会因暂停后追赶造成连锁丢帧。
+  - 控制条/暂停状态截图：`generated/screenshots/video-controls.png`、`generated/screenshots/video-paused.png`。
 - 播放器 CLI：
-  - 无参数：自动发现 `/mnt/sdcard/video` 或 `/mnt/sdcard` 下首个支持扩展名的视频。
-  - `--loop` 循环播放；`--touch-exit` 触摸退出；`--no-sync` 不限速吞吐测试；`--threads N` 解码线程数（默认 2）；`--frames N` 限制显示帧数；`--dump FILE.ppm` 导出首帧；`--list` 列出首个视频。
+  - 无参数：自动发现 `/mnt/sdcard/video` 或 `/mnt/sdcard` 下首个支持扩展名的视频（命令行兼容模式）。
+  - `--loop` 循环播放（Back 按钮退出）；`--touch-exit` 旧行为：任意触摸立即退出（无 OSD 控制）；`--no-sync` 不限速吞吐测试；`--threads N` 解码线程数（默认 2）；`--frames N` 限制显示帧数；`--dump FILE.ppm` 导出干净首帧；`--dump-osd FILE.ppm` 导出带播放控制条首帧；`--dump-paused FILE.ppm` 导出暂停 OSD 帧；`--list` 列出首个视频。
 - 保护限制：编码只启用 H.264/MJPEG；输入分辨率超过 `1280×720` 时在初始化解码/DRM 前直接拒绝并退出，避免在 97MB 内存板卡上触发 OOM。
 - 构建脚本：
   - `scripts/build-ffmpeg-arm.sh`：下载并交叉编译最小 FFmpeg 6.1.2 → `target/ffmpeg-arm`
@@ -125,6 +130,8 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
 6. 点击列表第 2 行 (400,208) 的 `test/h264_baseline_720p30.mp4`：启动并 240/240 帧、0 丢帧播放，EOF 后再次回到文件列表；点击第 3 行 `test/h264_high_4m_720p30.mp4` 同样 240/240 帧、0 丢帧并返回列表。
 7. 点击列表返回箭头 (40,56) 回到第 2 页桌面；再次点击 Video 图标可重新进入列表并选择文件（已实测）。
 8. 断电重启后部署最终版本（含 >720P 拒绝保护）复测：1080P 片源在初始化 DRM/解码资源前被拒绝，输出 `unsupported resolution 1920x1080: this RK3506 build supports up to 720P (1280x720)`、返回码 1，板卡保持正常；720P30 验证流程在桌面 Video 入口两次 0 丢帧通过。
+9. 带播放控制层（OSD）版本的完整播放复测（不触摸，控制条 3 秒后自动隐藏）：`decoded=2252 displayed=2252 dropped=0 elapsed_ms=75125.0 avg_fps=29.98`，EOF 后 `restored video list`，确认控制层不引入额外丢帧。
+10. 播放控制真机验证（桌面 → Video 列表 → 第 1 行用户视频）：播放 2s 后点击中央按钮暂停；保持暂停约 3.4s（播放器进程存活、画面定格）；再次点击继续；2s 后点击 BACK（此时控制条仍可见）→ 播放器立即退出并恢复 CRTC；日志：`PLAYER_SUMMARY: ... decoded=144 displayed=142 dropped=1 elapsed_ms=8277.2 ... paused_ms=3403`，随后 `EASYHMI LAUNCHER restored page 1` / `restored video list`，回到视频文件列表。暂停状态由 `--dump-osd` / `--dump-paused` 导出的画面确认（见上方截图与 `video-controls.png` / `video-paused.png`）。
 
 解码首帧截图（经 RGA 缩放为 800×450 并上下加黑边，写入 800×480 DRM 帧缓冲）：
 

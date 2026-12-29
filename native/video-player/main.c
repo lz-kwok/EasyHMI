@@ -69,6 +69,23 @@ typedef struct {
     const char *dump_path;
     int dumped;
     int flip_pending;
+    int paused;
+    double pause_started;
+    double paused_total;
+    double osd_visible_until;
+    int exit_requested;
+    double duration;
+    const char *dump_osd_path;
+    const char *dump_paused_path;
+    int dumped_osd;
+    int paused_dumped;
+    // touch gesture state
+    int touch_down_state;
+    int touch_start_x;
+    int touch_start_y;
+    int touch_last_x;
+    int touch_last_y;
+    double touch_start_time;
 } player_t;
 
 typedef struct {
@@ -478,28 +495,333 @@ static void yuv420p_pack(const AVFrame *f, uint8_t *dst, int w, int h)
 }
 
 /* ------------------------------------------------------------------ */
-/* Touch exit (optional)                                               */
+/* Touch controls + on-screen display (pause / play / back)            */
 /* ------------------------------------------------------------------ */
 
-static int touch_pressed(int evfd)
+static uint32_t osd_blend(uint32_t dst, uint32_t rgb, int alpha)
 {
-    if (evfd < 0)
-        return 0;
-    struct input_event evs[32];
-    int hit = 0;
-    for (;;) {
-        ssize_t r = read(evfd, evs, sizeof(evs));
-        if (r <= 0)
-            break;
-        int count = (int)(r / (ssize_t)sizeof(struct input_event));
-        for (int i = 0; i < count; i++) {
-            if (evs[i].type == EV_KEY && evs[i].code == BTN_TOUCH && evs[i].value == 1)
-                hit = 1;
-            if (evs[i].type == EV_ABS && evs[i].code == ABS_MT_TRACKING_ID && evs[i].value >= 0)
-                hit = 1;
+    if (alpha <= 0)
+        return dst;
+    if (alpha >= 255)
+        return rgb & 0x00FFFFFFu;
+    int dr = (dst >> 16) & 0xff, dg = (dst >> 8) & 0xff, db = dst & 0xff;
+    int sr = (rgb >> 16) & 0xff, sg = (rgb >> 8) & 0xff, sb = rgb & 0xff;
+    int r = (sr * alpha + dr * (255 - alpha)) / 255;
+    int g = (sg * alpha + dg * (255 - alpha)) / 255;
+    int b = (sb * alpha + db * (255 - alpha)) / 255;
+    return ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+}
+
+static void osd_px(uint32_t *fb, int stride, int w, int h, int x, int y,
+                   uint32_t rgb, int alpha)
+{
+    if (x < 0 || y < 0 || x >= w || y >= h)
+        return;
+    uint32_t *p = &fb[(size_t)y * stride + x];
+    *p = osd_blend(*p, rgb, alpha);
+}
+
+static void osd_rect(uint32_t *fb, int stride, int w, int h,
+                     int x, int y, int rw, int rh, uint32_t rgb, int alpha)
+{
+    if (rw <= 0 || rh <= 0)
+        return;
+    int x0 = x < 0 ? 0 : x;
+    int y0 = y < 0 ? 0 : y;
+    int x1 = x + rw > w ? w : x + rw;
+    int y1 = y + rh > h ? h : y + rh;
+    for (int yy = y0; yy < y1; yy++) {
+        uint32_t *row = &fb[(size_t)yy * stride];
+        for (int xx = x0; xx < x1; xx++)
+            row[xx] = osd_blend(row[xx], rgb, alpha);
+    }
+}
+
+static void osd_circle(uint32_t *fb, int stride, int w, int h,
+                       int cx, int cy, int r, uint32_t rgb, int alpha)
+{
+    for (int yy = cy - r; yy <= cy + r; yy++) {
+        for (int xx = cx - r; xx <= cx + r; xx++) {
+            int dx = xx - cx, dy = yy - cy;
+            if (dx * dx + dy * dy <= r * r)
+                osd_px(fb, stride, w, h, xx, yy, rgb, alpha);
         }
     }
-    return hit;
+}
+
+static void osd_pill(uint32_t *fb, int stride, int w, int h,
+                     int x, int y, int rw, int rh, uint32_t rgb, int alpha)
+{
+    int r = rh / 2;
+    osd_rect(fb, stride, w, h, x + r, y, rw - 2 * r, rh, rgb, alpha);
+    osd_circle(fb, stride, w, h, x + r, y + r, r, rgb, alpha);
+    osd_circle(fb, stride, w, h, x + rw - r, y + r, r, rgb, alpha);
+}
+
+static void osd_triangle(uint32_t *fb, int stride, int w, int h,
+                         int x0, int y0, int x1, int y1, int x2, int y2,
+                         uint32_t rgb, int alpha)
+{
+    int miny = y0 < y1 ? y0 : y1;
+    if (y2 < miny) miny = y2;
+    int maxy = y0 > y1 ? y0 : y1;
+    if (y2 > maxy) maxy = y2;
+    int minx = x0 < x1 ? x0 : x1;
+    if (x2 < minx) minx = x2;
+    int maxx = x0 > x1 ? x0 : x1;
+    if (x2 > maxx) maxx = x2;
+    for (int y = miny; y <= maxy; y++) {
+        for (int x = minx; x <= maxx; x++) {
+            int d1 = (x - x1) * (y0 - y1) - (x0 - x1) * (y - y1);
+            int d2 = (x - x2) * (y1 - y2) - (x1 - x2) * (y - y2);
+            int d3 = (x - x0) * (y2 - y0) - (x2 - x0) * (y - y0);
+            int neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+            int pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+            if (!(neg && pos))
+                osd_px(fb, stride, w, h, x, y, rgb, alpha);
+        }
+    }
+}
+
+static const uint8_t *osd_glyph(char c)
+{
+    static const uint8_t g_space[7] = {0, 0, 0, 0, 0, 0, 0};
+    static const uint8_t g0[7] = {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E};
+    static const uint8_t g1[7] = {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E};
+    static const uint8_t g2[7] = {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F};
+    static const uint8_t g3[7] = {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E};
+    static const uint8_t g4[7] = {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02};
+    static const uint8_t g5[7] = {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E};
+    static const uint8_t g6[7] = {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E};
+    static const uint8_t g7[7] = {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08};
+    static const uint8_t g8[7] = {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E};
+    static const uint8_t g9[7] = {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C};
+    static const uint8_t g_colon[7] = {0, 0x04, 0x04, 0, 0x04, 0x04, 0};
+    static const uint8_t g_slash[7] = {0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10};
+    static const uint8_t gA[7] = {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
+    static const uint8_t gB[7] = {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E};
+    static const uint8_t gC[7] = {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E};
+    static const uint8_t gD[7] = {0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E};
+    static const uint8_t gE[7] = {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F};
+    static const uint8_t gK[7] = {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11};
+    static const uint8_t gP[7] = {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10};
+    static const uint8_t gS[7] = {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E};
+    static const uint8_t gU[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E};
+    switch (c) {
+        case '0': return g0;
+        case '1': return g1;
+        case '2': return g2;
+        case '3': return g3;
+        case '4': return g4;
+        case '5': return g5;
+        case '6': return g6;
+        case '7': return g7;
+        case '8': return g8;
+        case '9': return g9;
+        case ':': return g_colon;
+        case '/': return g_slash;
+        case 'A': return gA;
+        case 'B': return gB;
+        case 'C': return gC;
+        case 'D': return gD;
+        case 'E': return gE;
+        case 'K': return gK;
+        case 'P': return gP;
+        case 'S': return gS;
+        case 'U': return gU;
+        default: return g_space;
+    }
+}
+
+static int osd_text_width(const char *text, int scale)
+{
+    int n = (int)strlen(text);
+    return n > 0 ? n * 6 * scale - scale : 0;
+}
+
+static void osd_text(uint32_t *fb, int stride, int w, int h,
+                     const char *text, int x, int y, int scale,
+                     uint32_t rgb, int alpha)
+{
+    int cx = x;
+    for (const char *c = text; *c; c++) {
+        const uint8_t *g = osd_glyph(*c);
+        for (int row = 0; row < 7; row++) {
+            for (int col = 0; col < 5; col++) {
+                if (g[row] & (1u << (4 - col)))
+                    osd_rect(fb, stride, w, h, cx + col * scale, y + row * scale,
+                             scale, scale, rgb, alpha);
+            }
+        }
+        cx += 6 * scale;
+    }
+}
+
+static void osd_text_right(uint32_t *fb, int stride, int w, int h,
+                           const char *text, int x_right, int y, int scale,
+                           uint32_t rgb, int alpha)
+{
+    int tw = osd_text_width(text, scale);
+    osd_text(fb, stride, w, h, text, x_right - tw, y, scale, rgb, alpha);
+}
+
+static void format_mmss(char *out, size_t n, double seconds)
+{
+    if (seconds < 0.0)
+        seconds = 0.0;
+    int total = (int)(seconds + 0.5);
+    int minutes = total / 60;
+    int secs = total % 60;
+    if (minutes > 99)
+        minutes = 99;
+    snprintf(out, n, "%02d:%02d", minutes, secs);
+}
+
+static void draw_osd(player_t *p, int buf_index, int paused, double elapsed,
+                     double duration)
+{
+    int w = p->width, h = p->height;
+    int stride = (int)(p->bufs[buf_index].pitch / 4);
+    uint32_t *fb = (uint32_t *)p->bufs[buf_index].map;
+    int bar_h = 80;
+    int bar_y = h - bar_h;
+    int cy = bar_y + 44;
+
+    // Bottom scrim + progress bar.
+    osd_rect(fb, stride, w, h, 0, bar_y, w, bar_h, 0x000000, 155);
+    osd_rect(fb, stride, w, h, 0, bar_y, w, 1, 0xFFFFFF, 55);
+    int px0 = 32, px1 = w - 32, py = bar_y + 12;
+    osd_rect(fb, stride, w, h, px0, py, px1 - px0, 4, 0xFFFFFF, 60);
+    double progress = duration > 0.0 ? elapsed / duration : 0.0;
+    if (progress < 0.0) progress = 0.0;
+    if (progress > 1.0) progress = 1.0;
+    int fill = (int)((double)(px1 - px0) * progress);
+    if (fill > 0)
+        osd_rect(fb, stride, w, h, px0, py, fill, 4, 0x4FC3F7, 255);
+    osd_circle(fb, stride, w, h, px0 + fill, py + 2, 5, 0x4FC3F7, 255);
+
+    // Back pill (left).
+    osd_pill(fb, stride, w, h, 24, cy - 20, 128, 40, 0xFFFFFF, 38);
+    osd_triangle(fb, stride, w, h, 46, cy, 60, cy - 10, 60, cy + 10,
+                 0xFFFFFF, 250);
+    osd_text(fb, stride, w, h, "BACK", 69, cy - 7, 2, 0xFFFFFF, 250);
+
+    // Center pause / play button.
+    int cx = w / 2;
+    osd_circle(fb, stride, w, h, cx, cy, 28, 0x2F80ED, 255);
+    osd_circle(fb, stride, w, h, cx, cy, 26, 0x4C9AFF, 255);
+    if (paused) {
+        osd_triangle(fb, stride, w, h, cx + 10, cy, cx - 8, cy - 12,
+                     cx - 8, cy + 12, 0xFFFFFF, 255);
+    } else {
+        osd_rect(fb, stride, w, h, cx - 8, cy - 12, 6, 24, 0xFFFFFF, 255);
+        osd_rect(fb, stride, w, h, cx + 3, cy - 12, 6, 24, 0xFFFFFF, 255);
+    }
+
+    // Time label (right): current / total.
+    char cur[16], tot[16], label[40];
+    format_mmss(cur, sizeof(cur), elapsed);
+    format_mmss(tot, sizeof(tot), duration);
+    snprintf(label, sizeof(label), "%s / %s", cur, tot);
+    osd_text_right(fb, stride, w, h, label, w - 28, cy - 7, 2, 0xFFFFFF, 250);
+
+    // Paused badge near the top center.
+    if (paused) {
+        int bw = 192, bh = 38, bx = cx - bw / 2, by = 28;
+        osd_pill(fb, stride, w, h, bx, by, bw, bh, 0x000000, 165);
+        osd_rect(fb, stride, w, h, bx + 26, by + 11, 6, 16, 0xFFFFFF, 255);
+        osd_rect(fb, stride, w, h, bx + 36, by + 11, 6, 16, 0xFFFFFF, 255);
+        osd_text(fb, stride, w, h, "PAUSED", bx + 56, by + 12, 2,
+                 0xFFFFFF, 255);
+    }
+}
+
+static void handle_tap(player_t *p, int x, int y)
+{
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x >= p->width) x = p->width - 1;
+    if (y >= p->height) y = p->height - 1;
+    double now = now_sec();
+    if (p->touch_exit) {
+        p->exit_requested = 1;
+        return;
+    }
+    // If OSD is hidden while playing, first tap only reveals it.
+    if (!p->paused && now >= p->osd_visible_until) {
+        p->osd_visible_until = now + 3.0;
+        return;
+    }
+    p->osd_visible_until = now + 3.0;
+    // Back pill: x 24..152, around vertical center of bottom bar.
+    int bar_cy = p->height - 36;
+    if (x >= 24 && x <= 152 && y >= bar_cy - 28 && y <= bar_cy + 28) {
+        p->exit_requested = 1;
+        return;
+    }
+    int dx = x - p->width / 2;
+    int dy = y - bar_cy;
+    if (dx * dx + dy * dy <= 44 * 44) {
+        p->paused = !p->paused;
+        if (p->paused) {
+            p->pause_started = now;
+        } else {
+            p->paused_total += now - p->pause_started;
+            p->osd_visible_until = now + 3.0;
+        }
+    }
+}
+
+static void poll_touch(player_t *p)
+{
+    if (p->evfd < 0)
+        return;
+    struct input_event evs[64];
+    for (;;) {
+        ssize_t r = read(p->evfd, evs, sizeof(evs));
+        if (r <= 0)
+            break;
+        int n = (int)(r / (ssize_t)sizeof(struct input_event));
+        for (int i = 0; i < n; i++) {
+            struct input_event *e = &evs[i];
+            int has_state = 0;
+            int new_state = p->touch_down_state;
+            if (e->type == EV_ABS) {
+                if (e->code == ABS_X || e->code == ABS_MT_POSITION_X) {
+                    p->touch_last_x = e->value;
+                    continue;
+                }
+                if (e->code == ABS_Y || e->code == ABS_MT_POSITION_Y) {
+                    p->touch_last_y = e->value;
+                    continue;
+                }
+                if (e->code == ABS_MT_TRACKING_ID) {
+                    new_state = e->value >= 0;
+                    has_state = 1;
+                }
+            } else if (e->type == EV_KEY && e->code == BTN_TOUCH) {
+                new_state = e->value != 0;
+                has_state = 1;
+            }
+            if (!has_state)
+                continue;
+            if (new_state && !p->touch_down_state) {
+                p->touch_down_state = 1;
+                p->touch_start_x = p->touch_last_x;
+                p->touch_start_y = p->touch_last_y;
+                p->touch_start_time = now_sec();
+            } else if (!new_state && p->touch_down_state) {
+                p->touch_down_state = 0;
+                int dx = p->touch_last_x - p->touch_start_x;
+                int dy = p->touch_last_y - p->touch_start_y;
+                if (dx < 0) dx = -dx;
+                if (dy < 0) dy = -dy;
+                double dur = now_sec() - p->touch_start_time;
+                if (dx <= 24 && dy <= 24 && dur < 1.5)
+                    handle_tap(p, p->touch_last_x, p->touch_last_y);
+            }
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -590,21 +912,22 @@ typedef struct {
     int sync_playback;
 } decode_ctx_t;
 
-static void print_stats(const decode_ctx_t *d, const play_stats_t *st,
+static void print_stats(const decode_ctx_t *d, const player_t *p, const play_stats_t *st,
                         double elapsed, const char *codec_name, int sw, int sh)
 {
     double fps = elapsed > 0.0 ? (double)st->frames_displayed / elapsed : 0.0;
     long long denom = st->frames_displayed > 0 ? st->frames_displayed : 1;
     printf("PLAYER_SUMMARY: file=%s codec=%s %dx%d target_fps=%.2f "
            "decoded=%lld displayed=%lld dropped=%lld elapsed_ms=%.1f avg_fps=%.2f "
-           "rga_avg_ms=%.2f rga_max_ms=%.2f flip_avg_ms=%.2f flip_max_ms=%.2f\n",
+           "rga_avg_ms=%.2f rga_max_ms=%.2f flip_avg_ms=%.2f flip_max_ms=%.2f paused_ms=%.0f\n",
            d->fmt->url ? d->fmt->url : "-", codec_name, sw, sh, d->fps,
            st->frames_decoded, st->frames_displayed, st->frames_dropped,
            elapsed * 1000.0, fps,
            st->rga_total_s * 1000.0 / (double)denom,
            st->rga_max_s * 1000.0,
            st->flip_total_s * 1000.0 / (double)denom,
-           st->flip_max_s * 1000.0);
+           st->flip_max_s * 1000.0,
+           p->paused_total * 1000.0);
     fflush(stdout);
 }
 
@@ -661,8 +984,14 @@ static int display_frame(decode_ctx_t *d, player_t *p, AVFrame *frame,
     }
     double frame_interval = d->fps > 0.0 ? 1.0 / d->fps : 1.0 / 30.0;
 
-    if (d->sync_playback) {
-        double due = d->wall_start + (t - d->pts_base);
+    poll_touch(p);
+    if (p->exit_requested) {
+        d->stop = 1;
+        return 0;
+    }
+
+    if (d->sync_playback && !p->paused) {
+        double due = d->wall_start + (t - d->pts_base) + p->paused_total;
         double now = now_sec();
         if (due > now + 0.002)
             sleep_until(due);
@@ -706,10 +1035,40 @@ static int display_frame(decode_ctx_t *d, player_t *p, AVFrame *frame,
         p->dumped = 1;
     }
 
+    double now = now_sec();
+    if (p->paused || now < p->osd_visible_until) {
+        double media_t = t - d->pts_base;
+        if (media_t < 0.0)
+            media_t = 0.0;
+        draw_osd(p, d->next_buf, p->paused, media_t, p->duration);
+        if (!p->paused && p->dump_osd_path && !p->dumped_osd) {
+            dump_xrgb_ppm(p, d->next_buf, p->dump_osd_path);
+            p->dumped_osd = 1;
+        }
+        if (p->paused && p->dump_paused_path && !p->paused_dumped) {
+            dump_xrgb_ppm(p, d->next_buf, p->dump_paused_path);
+            p->paused_dumped = 1;
+        }
+    }
+
     if (drm_present_async(p, d->next_buf) != 0)
         return -1;
     d->next_buf ^= 1;
     st->frames_displayed++;
+
+    if (p->paused) {
+        while (p->paused && !p->exit_requested) {
+            if (p->evfd >= 0) {
+                struct pollfd pfd = { .fd = p->evfd, .events = POLLIN };
+                poll(&pfd, 1, 15);
+            } else {
+                sleep_until(now_sec() + 0.02);
+            }
+            poll_touch(p);
+        }
+        if (p->exit_requested)
+            d->stop = 1;
+    }
     return 0;
 }
 
@@ -756,10 +1115,8 @@ static int decode_loop(decode_ctx_t *d, player_t *p, play_stats_t *st,
                 return -1;
             }
             av_frame_unref(d->frame);
-            if (p->touch_exit && touch_pressed(p->evfd)) {
-                d->stop = 1;
+            if (d->stop)
                 break;
-            }
             if (p->max_frames > 0 && st->frames_displayed >= p->max_frames) {
                 d->stop = 1;
                 break;
@@ -778,12 +1135,14 @@ static void usage(const char *argv0)
     fprintf(stderr,
             "Usage: %s [options] [video-file]\n"
             "  No file: auto-find first video under /mnt/sdcard/video or /mnt/sdcard\n"
-            "  --loop              loop playback until --touch-exit / signal\n"
-            "  --touch-exit        exit when the touchscreen is tapped\n"
+            "  --loop              loop playback until Back button / --touch-exit / signal\n"
+            "  --touch-exit        legacy: any tap exits immediately (no OSD controls)\n"
             "  --no-sync           decode and display as fast as possible (benchmark)\n"
             "  --threads N         FFmpeg decoder thread count (default 2)\n"
             "  --frames N          stop after N displayed frames\n"
-            "  --dump FILE.ppm     dump the first displayed frame to PPM\n"
+            "  --dump FILE.ppm     dump the first displayed frame (clean video) to PPM\n"
+            "  --dump-osd FILE     dump the first frame with OSD controls to PPM\n"
+            "  --dump-paused FILE  dump the paused OSD frame to PPM\n"
             "  --list              list supported video files on TF card and exit\n",
             argv0);
 }
@@ -814,6 +1173,10 @@ int main(int argc, char **argv)
             p.max_frames = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--dump") == 0 && i + 1 < argc) {
             p.dump_path = argv[++i];
+        } else if (strcmp(argv[i], "--dump-osd") == 0 && i + 1 < argc) {
+            p.dump_osd_path = argv[++i];
+        } else if (strcmp(argv[i], "--dump-paused") == 0 && i + 1 < argc) {
+            p.dump_paused_path = argv[++i];
         } else if (strcmp(argv[i], "--list") == 0) {
             list_only = 1;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -837,11 +1200,10 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (p.touch_exit) {
-        p.evfd = open(INPUT_DEV, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (p.evfd < 0)
-            fprintf(stderr, "warning: open %s failed: %s\n", INPUT_DEV, strerror(errno));
-    }
+    p.evfd = open(INPUT_DEV, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (p.evfd < 0)
+        fprintf(stderr, "warning: open %s failed: %s (touch controls disabled)\n",
+                INPUT_DEV, strerror(errno));
 
     AVFormatContext *fmt = NULL;
     AVCodecContext *dec = NULL;
@@ -946,6 +1308,20 @@ int main(int argc, char **argv)
         d.frame = frame;
         d.sync_playback = p.sync_playback;
         d.next_buf = 1; // buf0 is current front; draw the first frame into buf1
+        double duration = 0.0;
+        if (fmt->duration != AV_NOPTS_VALUE)
+            duration = (double)fmt->duration / (double)AV_TIME_BASE;
+        if (duration <= 0.0 && vst->duration != AV_NOPTS_VALUE)
+            duration = (double)vst->duration * d.tb;
+        p.duration = duration;
+        p.paused = 0;
+        p.pause_started = 0.0;
+        p.paused_total = 0.0;
+        p.exit_requested = 0;
+        p.osd_visible_until = now_sec() + 3.0;
+        p.dumped_osd = 0;
+        p.paused_dumped = 0;
+        p.touch_down_state = 0;
 
         printf("PLAYER_START: file=%s codec=%s %dx%d pix_fmt=%s fps=%.2f threads=%d sync=%d\n",
                path, codec_name, sw, sh, av_get_pix_fmt_name(dec->pix_fmt), d.fps,
@@ -958,9 +1334,9 @@ int main(int argc, char **argv)
             goto cleanup;
         }
         double elapsed = now_sec() - t_start;
-        print_stats(&d, &st, elapsed, codec_name, sw, sh);
+        print_stats(&d, &p, &st, elapsed, codec_name, sw, sh);
 
-        if (!p.loop || (p.touch_exit && p.evfd >= 0 && touch_pressed(p.evfd)))
+        if (!p.loop || p.exit_requested)
             break;
         // Rewind for loop mode.
         rga_deinit(&d.rga);

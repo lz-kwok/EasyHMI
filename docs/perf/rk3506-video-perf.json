@@ -281,5 +281,16 @@
       "note": "launched from video list row 1; returns to video list after EOF"
     },
     "test_assets": "old test clips moved to /mnt/sdcard/video/test/; top-level /mnt/sdcard/video contains only qiaohuanxin_720p30.mp4"
+  },
+  "playback_controls": {
+    "osd": "bottom control bar with BACK pill, center pause/play toggle, progress bar and current/total time; paused badge; auto-show 3s at start, tap to reveal, auto-hide after 3s, always visible while paused",
+    "verification": "desktop -> Video file list -> row1 user clip; pause at ~2s for 3.4s; resume; tap BACK; player exited and launcher returned to video list",
+    "summary": "decoded=144 displayed=142 dropped=1 elapsed_ms=8277.2 paused_ms=3403",
+    "paused_visual": "--dump-paused frame confirmed PAUSED badge, play triangle, progress bar and 00:02 / 01:15 time label",
+    "options": [
+      "--dump-osd FILE.ppm",
+      "--dump-paused FILE.ppm"
+    ],
+    "full_playback_osd_build": "decoded=2252 displayed=2252 dropped=0 elapsed_ms=75125.0 avg_fps=29.98; OSD auto-hid; returned to video list"
   }
 }
