@@ -1,0 +1,93 @@
+# EasyHMI MCP Server（融合第二步）
+
+`easyhmi-mcp` 是 EasyHMI 的 stdio MCP 服务，把 RK3506 设备能力、场景 DSL 校验、Rust/LVGL 构建、确定性仿真、ADB 截图、硬件检查和部署包装成 Agent 可调用工具，供 OpenGame / OpenCode / Claude Code / Codex 等 MCP 宿主使用。
+
+## 1. 启动方式
+
+```bash
+# 直接启动（stdio JSON-RPC）
+/home/leon/workspace/rk3506/easyhmi/mcp/easyhmi-mcp
+```
+
+已注册到 OpenCode：
+- 项目配置：`easyhmi/opencode.json`
+- 全局配置：`~/.config/opencode/opencode.json`
+
+OpenCode 中可用 `opencode mcp list` 查看状态（应显示 `✓ easyhmi connected`）。
+在其他 MCP 宿主的配置中可参考：
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "easyhmi": {
+        "type": "local",
+        "command": [
+          "/usr/bin/python3",
+          "/home/leon/workspace/rk3506/easyhmi/mcp/easyhmi_mcp.py"
+        ]
+      }
+    }
+  }
+}
+```
+
+或通用 MCP stdio 配置：
+
+```json
+{
+  "mcpServers": {
+    "easyhmi": {
+      "command": "/usr/bin/python3",
+      "args": [
+        "/home/leon/workspace/rk3506/easyhmi/mcp/easyhmi_mcp.py"
+      ]
+    }
+  }
+}
+```
+
+## 2. 工具清单（10 个）
+
+| 工具 | 作用 |
+| --- | --- |
+| `get_device_capabilities` | 返回 RK3506 5 寸屏设备能力（800x480 DRM、Goodix evdev、内存/CPU、约束、部署方式） |
+| `list_components` | 列出 EasyHMI 应用、纯逻辑 core、场景、Schema、Skill、LVGL 组件 |
+| `validate_ui` | 校验 `scenes/*.json`：JSON 解析、必需字段、viewport/playfield、物理参数、关卡/方块/猪合法性、设备分辨率约束 |
+| `inspect_ui` | 输出场景摘要：标题、风格、viewport、物理、关卡、实体数量、材质分布、控制方式 |
+| `generate_ui` | 根据 id/title/brief 生成 `scenes/<id>.json` 场景模板并自动校验 |
+| `build_ui` | 构建 `neon-snake` / `angry-birds` / `easyhmi-launcher`（RK3506 ARMv7 release 自动 strip）或 host core |
+| `run_simulator` | 运行 `snake-core` / `angry-core` 主机确定性测试/仿真，返回 passed/failed 统计 |
+| `capture_screenshot` | 通过 ADB 在 RK3506 上运行 LVGL 快照模式，输出 800x480 PNG 到 `generated/screenshots/`，默认恢复启动器面板 |
+| `run_ui_test` | 运行验证套件：`core`（两个 core 单测）、`hardware`（ADB/DRM/触摸/进程/日志检查）、`all` |
+| `deploy_device` | 调用构建/部署脚本，推送并启动指定应用到 RK3506，验证进程/日志/内存 |
+
+## 3. 调用示例（JSON-RPC）
+
+```bash
+# 发送 initialize + tools/list 或 tools/call
+printf '%s\n' \
+'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"demo","version":"1"}}}' \
+'{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"validate_ui","arguments":{"scene":"scenes/angry_birds.json"}}}' \
+| ./mcp/easyhmi-mcp
+```
+
+典型 OpenGame/Agent 闭环：
+
+1. `get_device_capabilities` → 读取 800x480、触摸、97MB、无浏览器约束
+2. `list_components` / `inspect_ui` → 选择/参考已有场景与组件
+3. `generate_ui` → 生成场景 DSL 草稿
+4. `validate_ui` → 获取结构化错误/警告
+5. `run_simulator` → 跑 core 确定性测试
+6. `build_ui` → 交叉编译 RK3506 release
+7. `capture_screenshot` → 抓取 LVGL 快照做视觉检查
+8. `run_ui_test` → core + 真机硬件/DRM/触摸检查
+9. `deploy_device` → 部署到 `/usr/bin/...` 并启动
+
+## 4. 设计与安全边界
+
+- 仅使用 Python 标准库（无第三方依赖，`/usr/bin/python3` 运行）；stdout 只输出 MCP JSON-RPC，日志写 stderr。
+- 工具只允许操作 EasyHMI workspace 内的 scene 路径和白名单应用/脚本，不执行任意 shell 参数。
+- `capture_screenshot` / `deploy_device` 需要 ADB 设备连接；DRM Master 独占，工具会先停止旧 DRM 应用（`easyhmi-launcher`/`neon-snake`/`angry-birds`/`snake-game`）。
+- `scene -> 代码` 的正式 EasyHMI UI Compiler 尚未实现；当前 `angry_birds` 等示例为手写 Rust 常量，Scene JSON 是设计/校验/工具交互契约（AOT，不在设备端解析 JSON）。
+- 适配自 OpenGame 的工作流仅限理念与工具契约，未复制其浏览器运行时或模板代码（见 `agents/skills/easyhmi-game/PROVENANCE.md`）。

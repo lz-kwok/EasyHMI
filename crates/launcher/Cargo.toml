@@ -1,0 +1,11 @@
+[package]
+name = "easyhmi-launcher"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "easyhmi-launcher"
+path = "src/main.rs"
+
+[dependencies]
+rs_lvgl = { version = "0.19.1", default-features = false, features = ["alloc"] }

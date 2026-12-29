@@ -1,0 +1,128 @@
+{
+  "$schema": "../../schemas/device-capability.schema.json",
+  "schema_version": "1.0",
+  "id": "rk3506_iot_mipi_5inch",
+  "name": "RK3506G IoT 5-inch touch board",
+  "platform": "rk3506_linux",
+  "generated_from": "ADB hardware validation 2026-12-29",
+  "soc": {
+    "vendor": "Rockchip",
+    "model": "RK3506G",
+    "module": "RK3506G(QFN128) Module V10 Board",
+    "cpu": {
+      "arch": "armv7",
+      "model": "ARMv7 Processor rev 5 (v7l)",
+      "cores": 3,
+      "abi": "armhf",
+      "float": "hard"
+    }
+  },
+  "os": {
+    "kernel": "6.1.118",
+    "kernel_build": "#4 SMP PREEMPT Fri Jul 4 11:52:04 CST 2025",
+    "rootfs": "Buildroot 2024.02",
+    "libc": "glibc 2.38"
+  },
+  "memory": {
+    "total_mb": 97,
+    "swap_mb": 0,
+    "available_mb_observed": 27,
+    "app_budget_rss_mb": 10
+  },
+  "display": {
+    "width": 800,
+    "height": 480,
+    "refresh_hz": 73.09,
+    "backend": "drm",
+    "drm_device": "/dev/dri/card0",
+    "connector": {
+      "id": 75,
+      "name": "DPI-1",
+      "status": "connected",
+      "modes": [
+        {
+          "name": "800x480",
+          "preferred": true,
+          "clock_khz": 30000
+        }
+      ]
+    },
+    "crtc_id": 72,
+    "primary_plane_id": 58,
+    "pixel_format": "XRGB8888",
+    "formats": ["XR24", "AR24", "XB24", "AB24", "RG24", "BG24", "RG16", "BG16"],
+    "fbdev": false,
+    "backlight": {
+      "path": "/sys/class/backlight/backlight",
+      "max_brightness": 255,
+      "default_brightness": 200
+    }
+  },
+  "input": {
+    "touch": {
+      "type": "touchscreen",
+      "backend": "evdev",
+      "device": "/dev/input/event0",
+      "name": "Goodix Capacitive TouchScreen",
+      "abs_x": {"min": 0, "max": 799},
+      "abs_y": {"min": 0, "max": 479},
+      "multitouch": true,
+      "properties": ["INPUT_PROP_DIRECT"]
+    },
+    "buttons": [],
+    "keyboard": false
+  },
+  "graphics": {
+    "framework": "LVGL 9.6.1 (rs_lvgl_sys vendored)",
+    "rust_binding": "rs_lvgl 0.19.1",
+    "gpu": false,
+    "browser": false,
+    "webgl": false,
+    "canvas_format": "XRGB8888",
+    "target_fps": 30,
+    "framebuffer_double_buffered_dumb": true
+  },
+  "constraints": {
+    "orientation": "landscape",
+    "safe_margin_px": 10,
+    "min_touch_target_px": 44,
+    "no_network_required": true,
+    "no_runtime_json_parsing": true,
+    "one_drm_master_at_a_time": true,
+    "recommended_fonts": ["montserrat_12", "montserrat_14", "montserrat_16", "montserrat_20", "montserrat_24", "montserrat_28", "montserrat_32", "montserrat_40", "montserrat_48"]
+  },
+  "capabilities": [
+    "display.drm_xrgb8888",
+    "display.dumb_buffer_page_flip",
+    "input.evdev_touch",
+    "input.swipe_and_drag",
+    "deploy.adb",
+    "persistent_rootfs_write"
+  ],
+  "device_services": {
+    "mock": true,
+    "signals": [
+      {"name": "temperature", "type": "float", "unit": "C", "access": "read", "range": {"min": -20, "max": 120}},
+      {"name": "device_online", "type": "bool", "access": "read"}
+    ],
+    "commands": [
+      {"name": "start_device", "access": "write", "confirmation": true, "preconditions": ["device_online"]},
+      {"name": "stop_device", "access": "write", "confirmation": false, "preconditions": ["device_online"]}
+    ]
+  },
+  "toolchain": {
+    "target_triple": "armv7-unknown-linux-gnueabihf",
+    "sysroot": "/opt/arm-buildroot-linux-gnueabihf_sdk-buildroot/arm-buildroot-linux-gnueabihf/sysroot",
+    "gcc": "12.4.0 (Buildroot)",
+    "rust": "1.101.0",
+    "lvgl_config": "targets/rk3506/lv_conf.h"
+  },
+  "deploy": {
+    "transport": "adb",
+    "serial_example": "53e97d44f9a979d4",
+    "persistent_dir": "/usr/bin",
+    "run_user": "root",
+    "launch_pattern": "nohup /usr/bin/<app> >/tmp/<app>.log 2>&1 &",
+    "stop_pattern": "kill $(pidof <app>)"
+  }
+}

@@ -1,0 +1,303 @@
+{
+  "$schema": "../schemas/game-scene-v1.schema.json",
+  "schema_version": "1.0",
+  "id": "angry_birds_slingshot",
+  "title": "ANGRY BIRDS: SLINGSHOT STRIKE",
+  "subtitle": "EasyHMI embedded game example",
+  "target": "../targets/rk3506/device-capability.json",
+  "orientation": "landscape",
+  "style": {
+    "formula": "vivid illustrated backyard siege, warm golden-hour sky, deep forest green and wood/stone structures, bright crimson hero with strong contrast, soft hand-painted highlights",
+    "palette": {
+      "sky_top": "#2B5F9E",
+      "sky_horizon": "#FFD39A",
+      "sun": "#FFF3B0",
+      "grass": "#2E7D32",
+      "soil": "#3B2418",
+      "bird": "#E63946",
+      "bird_accent": "#FFB703",
+      "pig": "#7CC576",
+      "wood": "#A0522D",
+      "ice": "#7FDBF5",
+      "stone": "#7D8A99",
+      "hud_bg": "#16263C",
+      "accent": "#FFB703"
+    },
+    "font_family": "Montserrat"
+  },
+  "viewport": {
+    "width": 800,
+    "height": 480,
+    "playfield": {
+      "x": 22,
+      "y": 36,
+      "width": 600,
+      "height": 408,
+      "inset_px": 10,
+      "panel": {
+        "x": 12,
+        "y": 26,
+        "width": 620,
+        "height": 428
+      }
+    },
+    "hud": {
+      "x": 644,
+      "y": 26,
+      "width": 144,
+      "height": 428
+    }
+  },
+  "physics": {
+    "engine": "angry-core-v1",
+    "gravity": 900.0,
+    "fixed_dt_s": 0.008333333,
+    "ground_y": 356.0,
+    "slingshot_anchor": [
+      92.0,
+      272.0
+    ],
+    "max_drag_px": 64.0,
+    "launch_power": 9.2,
+    "bird_radius": 13.0
+  },
+  "states": [
+    "Intro",
+    "Aiming",
+    "Flying",
+    "LevelClear",
+    "LevelFailed"
+  ],
+  "controls": {
+    "primary": "Touch and drag the red bird backwards, release to launch",
+    "secondary": "Tap overlay to start / continue / retry",
+    "restart": "Sidebar RESTART button"
+  },
+  "levels": [
+    {
+      "name": "WOODLAND OUTPOST",
+      "subtitle": "LEVEL 1",
+      "birds": 3,
+      "blocks": [
+        {
+          "x": 372,
+          "y": 320.0,
+          "w": 16,
+          "h": 72,
+          "mat": "Wood"
+        },
+        {
+          "x": 476,
+          "y": 320.0,
+          "w": 16,
+          "h": 72,
+          "mat": "Wood"
+        },
+        {
+          "x": 424,
+          "y": 276.0,
+          "w": 124,
+          "h": 16,
+          "mat": "Wood"
+        },
+        {
+          "x": 556,
+          "y": 334.0,
+          "w": 20,
+          "h": 44,
+          "mat": "Wood"
+        },
+        {
+          "x": 556,
+          "y": 305.0,
+          "w": 42,
+          "h": 14,
+          "mat": "Wood"
+        }
+      ],
+      "pigs": [
+        {
+          "x": 424,
+          "y": 340.0,
+          "r": 16
+        },
+        {
+          "x": 424,
+          "y": 253.0,
+          "r": 15
+        },
+        {
+          "x": 556,
+          "y": 284.0,
+          "r": 14
+        }
+      ]
+    },
+    {
+      "name": "ICE FORTRESS",
+      "subtitle": "LEVEL 2",
+      "birds": 4,
+      "blocks": [
+        {
+          "x": 378,
+          "y": 312.0,
+          "w": 16,
+          "h": 88,
+          "mat": "Ice"
+        },
+        {
+          "x": 472,
+          "y": 312.0,
+          "w": 16,
+          "h": 88,
+          "mat": "Ice"
+        },
+        {
+          "x": 425,
+          "y": 261.0,
+          "w": 124,
+          "h": 14,
+          "mat": "Ice"
+        },
+        {
+          "x": 398,
+          "y": 226.0,
+          "w": 14,
+          "h": 56,
+          "mat": "Wood"
+        },
+        {
+          "x": 452,
+          "y": 226.0,
+          "w": 14,
+          "h": 56,
+          "mat": "Wood"
+        },
+        {
+          "x": 425,
+          "y": 191.0,
+          "w": 104,
+          "h": 14,
+          "mat": "Wood"
+        },
+        {
+          "x": 540,
+          "y": 333.0,
+          "w": 18,
+          "h": 46,
+          "mat": "Ice"
+        },
+        {
+          "x": 540,
+          "y": 303.0,
+          "w": 44,
+          "h": 14,
+          "mat": "Wood"
+        }
+      ],
+      "pigs": [
+        {
+          "x": 425,
+          "y": 340.0,
+          "r": 16
+        },
+        {
+          "x": 425,
+          "y": 239.0,
+          "r": 15
+        },
+        {
+          "x": 425,
+          "y": 171.0,
+          "r": 13
+        }
+      ]
+    },
+    {
+      "name": "STONE CITADEL",
+      "subtitle": "LEVEL 3",
+      "birds": 4,
+      "blocks": [
+        {
+          "x": 368,
+          "y": 321.0,
+          "w": 22,
+          "h": 70,
+          "mat": "Stone"
+        },
+        {
+          "x": 490,
+          "y": 321.0,
+          "w": 22,
+          "h": 70,
+          "mat": "Stone"
+        },
+        {
+          "x": 429,
+          "y": 278.0,
+          "w": 144,
+          "h": 16,
+          "mat": "Wood"
+        },
+        {
+          "x": 394,
+          "y": 244.0,
+          "w": 18,
+          "h": 52,
+          "mat": "Stone"
+        },
+        {
+          "x": 464,
+          "y": 244.0,
+          "w": 18,
+          "h": 52,
+          "mat": "Stone"
+        },
+        {
+          "x": 429,
+          "y": 210.0,
+          "w": 108,
+          "h": 16,
+          "mat": "Stone"
+        },
+        {
+          "x": 550,
+          "y": 330.0,
+          "w": 20,
+          "h": 52,
+          "mat": "Wood"
+        },
+        {
+          "x": 550,
+          "y": 297.0,
+          "w": 46,
+          "h": 14,
+          "mat": "Ice"
+        }
+      ],
+      "pigs": [
+        {
+          "x": 429,
+          "y": 340.0,
+          "r": 16
+        },
+        {
+          "x": 429,
+          "y": 255.0,
+          "r": 15
+        },
+        {
+          "x": 429,
+          "y": 189.0,
+          "r": 13
+        },
+        {
+          "x": 550,
+          "y": 276.0,
+          "r": 14
+        }
+      ]
+    }
+  ],
+  "notes": "Runtime implementation: crates/angry-core (pure deterministic logic) + crates/angry-game (software renderer + LVGL 9.6 UI on DRM/evdev). JSON is a design/validation artifact; device code embeds levels as Rust constants (AOT, no runtime JSON parsing)."
+}

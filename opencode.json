@@ -1,0 +1,13 @@
+{
+  "mcp": {
+    "servers": {
+      "easyhmi": {
+        "type": "local",
+        "command": [
+          "/usr/bin/python3",
+          "/home/leon/workspace/rk3506/easyhmi/mcp/easyhmi_mcp.py"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+/target/
+/generated/*
+!/generated/screenshots/
+/tests/hardware/drm_evdev_probe
+__pycache__/
+*.pyc
+*.log
+.DS_Store

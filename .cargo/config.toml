@@ -1,0 +1,9 @@
+# EasyHMI Cargo configuration
+# 主机端（PC simulator，x86_64）使用系统 gcc；RK3506 交叉编译使用 Buildroot SDK 工具链。
+# 完整环境变量（CC/CXX/AR、bindgen/clang、pkg-config）请通过 scripts/env-*.sh 注入。
+
+[target.armv7-unknown-linux-gnueabihf]
+linker = "/opt/arm-buildroot-linux-gnueabihf_sdk-buildroot/bin/arm-buildroot-linux-gnueabihf-gcc"
+
+[env]
+LVGL_CONFIG_PATH = "/home/leon/workspace/rk3506/easyhmi/targets/rk3506/lv_conf.h"

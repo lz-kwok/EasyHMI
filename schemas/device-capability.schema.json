@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/device-capability.schema.json",
+  "title": "EasyHMI Device Capability v1",
+  "type": "object",
+  "required": ["schema_version", "id", "platform", "display", "input", "constraints"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "id": {"type": "string", "minLength": 1},
+    "name": {"type": "string"},
+    "platform": {"type": "string", "minLength": 1},
+    "generated_from": {"type": "string"},
+    "soc": {"type": "object"},
+    "os": {"type": "object"},
+    "memory": {
+      "type": "object",
+      "required": ["total_mb"],
+      "properties": {
+        "total_mb": {"type": "number", "minimum": 0},
+        "swap_mb": {"type": "number", "minimum": 0},
+        "available_mb_observed": {"type": "number", "minimum": 0},
+        "app_budget_rss_mb": {"type": "number", "minimum": 0}
+      }
+    },
+    "display": {
+      "type": "object",
+      "required": ["width", "height", "backend"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "refresh_hz": {"type": "number"},
+        "backend": {"type": "string", "enum": ["drm", "fbdev", "sdl2", "wayland"]},
+        "drm_device": {"type": "string"},
+        "pixel_format": {"type": "string"},
+        "fbdev": {"type": "boolean"}
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["touch"],
+      "properties": {
+        "touch": {
+          "type": "object",
+          "required": ["backend", "device", "abs_x", "abs_y"],
+          "properties": {
+            "type": {"type": "string"},
+            "backend": {"type": "string", "enum": ["evdev", "libinput", "lvgl_custom"]},
+            "device": {"type": "string"},
+            "name": {"type": "string"},
+            "abs_x": {
+              "type": "object",
+              "required": ["min", "max"],
+              "properties": {"min": {"type": "integer"}, "max": {"type": "integer"}}
+            },
+            "abs_y": {
+              "type": "object",
+              "required": ["min", "max"],
+              "properties": {"min": {"type": "integer"}, "max": {"type": "integer"}}
+            },
+            "multitouch": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "graphics": {"type": "object"},
+    "constraints": {
+      "type": "object",
+      "required": ["safe_margin_px", "min_touch_target_px"],
+      "properties": {
+        "orientation": {"type": "string", "enum": ["landscape", "portrait", "any"]},
+        "safe_margin_px": {"type": "integer", "minimum": 0},
+        "min_touch_target_px": {"type": "integer", "minimum": 1},
+        "no_network_required": {"type": "boolean"},
+        "no_runtime_json_parsing": {"type": "boolean"},
+        "one_drm_master_at_a_time": {"type": "boolean"}
+      }
+    },
+    "capabilities": {"type": "array", "items": {"type": "string"}},
+    "device_services": {"type": "object"},
+    "toolchain": {"type": "object"},
+    "deploy": {"type": "object"}
+  }
+}

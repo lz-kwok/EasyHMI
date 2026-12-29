@@ -1,0 +1,12 @@
+[package]
+name = "angry-birds"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "angry-birds"
+path = "src/main.rs"
+
+[dependencies]
+rs_lvgl = { version = "0.19.1", default-features = false, features = ["alloc"] }
+angry-core = { path = "../angry-core" }

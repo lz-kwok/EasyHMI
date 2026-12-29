@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/game-scene-v1.schema.json",
+  "title": "EasyHMI Game Scene v1",
+  "description": "Declarative game/scene description for EasyHMI embedded targets. Runtime code is AOT-compiled; JSON is design/validation input.",
+  "type": "object",
+  "required": ["schema_version", "id", "title", "target", "viewport", "style", "physics", "levels"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "id": {"type": "string", "minLength": 1},
+    "title": {"type": "string", "minLength": 1},
+    "subtitle": {"type": "string"},
+    "target": {"type": "string", "minLength": 1},
+    "orientation": {"type": "string", "enum": ["landscape", "portrait"]},
+    "style": {
+      "type": "object",
+      "required": ["palette", "formula"],
+      "properties": {
+        "formula": {"type": "string"},
+        "palette": {"type": "object"},
+        "font_family": {"type": "string"}
+      }
+    },
+    "viewport": {
+      "type": "object",
+      "required": ["width", "height", "playfield"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "playfield": {
+          "type": "object",
+          "required": ["x", "y", "width", "height"],
+          "properties": {
+            "x": {"type": "integer"},
+            "y": {"type": "integer"},
+            "width": {"type": "integer", "minimum": 1},
+            "height": {"type": "integer", "minimum": 1},
+            "inset_px": {"type": "integer", "minimum": 0}
+          }
+        },
+        "hud": {"type": "object"}
+      }
+    },
+    "physics": {
+      "type": "object",
+      "required": ["engine", "gravity", "fixed_dt_s"],
+      "properties": {
+        "engine": {"type": "string", "const": "angry-core-v1"},
+        "gravity": {"type": "number"},
+        "fixed_dt_s": {"type": "number", "exclusiveMinimum": 0},
+        "ground_y": {"type": "number"},
+        "slingshot_anchor": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "max_drag_px": {"type": "number", "exclusiveMinimum": 0},
+        "launch_power": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "states": {"type": "array", "items": {"type": "string"}},
+    "controls": {
+      "type": "object",
+      "properties": {
+        "primary": {"type": "string"},
+        "secondary": {"type": "string"},
+        "restart": {"type": "string"}
+      }
+    },
+    "levels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "subtitle", "birds", "blocks", "pigs"],
+        "properties": {
+          "name": {"type": "string"},
+          "subtitle": {"type": "string"},
+          "birds": {"type": "integer", "minimum": 1},
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["x", "y", "w", "h", "mat"],
+              "properties": {
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "w": {"type": "number", "exclusiveMinimum": 0},
+                "h": {"type": "number", "exclusiveMinimum": 0},
+                "mat": {"type": "string", "enum": ["Wood", "Ice", "Stone"]}
+              }
+            }
+          },
+          "pigs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["x", "y", "r"],
+              "properties": {
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "r": {"type": "number", "exclusiveMinimum": 0}
+              }
+            }
+          }
+        }
+      }
+    },
+    "notes": {"type": "string"}
+  }
+}
