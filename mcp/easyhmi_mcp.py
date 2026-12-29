@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -142,12 +143,14 @@ MCP_TOOLS = [
     },
     {
         "name": "capture_screenshot",
-        "description": "Capture a 800x480 LVGL snapshot from RK3506 via ADB (launcher / neon-snake / angry-birds), save as PNG under generated/screenshots, restore launcher if it was running.",
+        "description": "Capture a 800x480 LVGL snapshot from RK3506 via ADB (launcher / neon-snake / angry-birds), save as PNG under generated/screenshots, restore launcher if it was running. For the launcher, optionally jump to a home page or mini app with view (page1, calendar, calculator, clock, weather, notes, music, settings, recorder, files, maps, ...).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "game": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds"], "default": "easyhmi-launcher"},
                 "state": {"type": "string", "description": "Optional state: snake 'play'; birds 'drag' or 'flying'"},
+                "view": {"type": "string", "description": "Launcher-only view: page0, page1, calendar, calculator, clock, weather, notes, music, settings, recorder, files, maps, playstore, email, contacts, phone, messages, chrome, camera, gallery, browser, wallet, translate, podcast, radio, compass, fitness"},
+                "qa_taps": {"type": "string", "description": "Launcher-only QA input replay before snapshot, e.g. tap,113,355;tap,304,355 or swipe,700,220,100,220"},
                 "output": {"type": "string", "description": "Optional output path relative to easyhmi root"},
                 "restore_panel": {"type": "boolean", "default": True},
             },
@@ -572,6 +575,15 @@ def tool_capture_screenshot(args):
         return {"ok": False, "error": "neon-snake state must be play or intro"}
     if game == "angry-birds" and state not in ("", "drag", "flying", "intro"):
         return {"ok": False, "error": "angry-birds state must be drag, flying or intro"}
+    view = str(args.get("view") or "").strip().lower()
+    qa_taps = str(args.get("qa_taps") or "").strip()
+    launcher_views = ("page0", "page1", "calendar", "calculator", "clock", "weather", "notes", "music", "settings", "recorder", "files", "maps", "playstore", "email", "contacts", "phone", "messages", "chrome", "camera", "gallery", "browser", "wallet", "translate", "podcast", "radio", "compass", "fitness")
+    if view and game != "easyhmi-launcher":
+        return {"ok": False, "error": "view is only supported for easyhmi-launcher"}
+    if view and view not in launcher_views:
+        return {"ok": False, "error": f"unknown launcher view: {view}"}
+    if qa_taps and game != "easyhmi-launcher":
+        return {"ok": False, "error": "qa_taps is only supported for easyhmi-launcher"}
 
     # Ensure binary exists locally.
     build = tool_build_ui({"app": game, "target": "rk3506", "release": True})
@@ -592,7 +604,11 @@ def tool_capture_screenshot(args):
 
     envs = []
     if game == "easyhmi-launcher":
-        envs = ["EASYHMI_SNAPSHOT=" + remote_ppm]
+        envs = ["EASYHMI_SNAPSHOT=" + shlex.quote(remote_ppm)]
+        if view:
+            envs.append("EASYHMI_VIEW=" + shlex.quote(view))
+        if qa_taps:
+            envs.append("EASYHMI_QA_TAPS=" + shlex.quote(qa_taps))
     elif game == "neon-snake":
         envs = ["NEON_SNAKE_SNAPSHOT=" + remote_ppm]
         if state == "play":
@@ -621,6 +637,8 @@ def tool_capture_screenshot(args):
             out_path = ROOT / "generated" / "screenshots" / f"{game}.png"
     else:
         suffix = f"-{state}" if state else ""
+        if game == "easyhmi-launcher" and view and view != "page0":
+            suffix = f"-{view}"
         out_path = ROOT / "generated" / "screenshots" / f"{game}{suffix}.png"
     w, h, nbytes = _ppm_to_png(local_ppm.read_bytes(), out_path)
     shutil.rmtree(tmp_dir, ignore_errors=True)

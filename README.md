@@ -11,7 +11,7 @@
 
 EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目标平台为 **RK3506 + Linux + LVGL 9.6 + Rust**。它把设备能力描述、声明式场景 DSL、纯逻辑/确定性仿真、LVGL 原生运行时、PC 仿真、真机 DRM/evdev 部署、截图验证和 MCP/Agent 工具串成一条可工作的端到端链路。
 
-当前仓库已包含一个可直接开机显示的 **EASYHMI ARCADE** 统一游戏面板，以及两个真机验证通过的小游戏：**NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟），并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 10 个开发和设备工具。
+当前仓库已包含一个可直接开机显示的 **双页模拟 Android 桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个应用图标与天气组件，第 2 页为日历/天气小组件与 7 个工具应用并共享底部 Dock 与三键导航栏；内置 Calendar、Calculator、Clock、Weather、Notes、Music、Settings、Recorder、Files、Maps 等可交互小应用。游戏入口为桌面第 1 页的 **NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟）应用图标，并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 10 个开发和设备工具。
 
 ![EasyHMI 技术架构图](easyhmi-architecture.png)
 
@@ -24,11 +24,11 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 - **界面栈**：LVGL 9.6.1（`rs_lvgl 0.19.1` vendored）+ 自研软件像素渲染器
 - **语言与构建**：Rust 1.101（`armv7-unknown-linux-gnueabihf`）+ Buildroot GCC 12.4 sysroot
 - **AI 接口**：`easyhmi-mcp`（stdio JSON-RPC，10 个工具）+ `easyhmi-game` Agent Skill
-- **开箱即用**：`/etc/init.d/S99easyhmi-launcher` 开机自启游戏面板；原厂 `rk_demo` LVGL Demo 已注释禁用
+- **开箱即用**：`/etc/init.d/S99easyhmi-launcher` 开机自启模拟 Android 桌面；原厂 `rk_demo` LVGL Demo 已注释禁用
 
 ## 功能特性
 
-- ✅ **统一游戏启动面板 EASYHMI ARCADE**：两张触摸卡片（NEON SNAKE / ANGRY BIRDS）软件绘制预览；选中后释放 DRM Master 运行游戏，游戏内 MENU 退出后自动回到面板
+- ✅ **双页模拟 Android 桌面启动器**：800×480 两页桌面，支持左右滑动切页（拖动跟手 + 190ms ease-out 回弹动画 + 首尾页阻尼）；第 1 页为状态栏/搜索栏/天气组件 + 15 个应用图标，第 2 页为日历议程/天气小组件 + 7 个工具应用，两页共享底部 5 图标 Dock 与三键导航栏；内置 Calendar（翻月/选日）、Calculator（四则运算）、Clock（表盘/世界时钟）、Weather、Notes、Music、Settings、Recorder（计时）、Files、Maps 等可交互小应用，其余标准应用进入统一模拟应用页；桌面游戏图标启动 NEON SNAKE / ANGRY BIRDS，游戏内 MENU 退出后自动回到桌面
 - ✅ **NEON SNAKE 霓虹贪吃蛇**：滑动/方向键控制、随机障碍物、脉冲能量食物、粒子/冲击波、暂停/重开、最高分持久化
 - ✅ **ANGRY BIRDS 愤怒的小鸟**：3 关（木/冰/石结构）、拖拽弹弓 + 实时弹道预览、120Hz 固定步长物理、可破坏方块/绿猪、木屑/冰晶/石屑/粒子与冲击波、RESTART/MENU、关卡推进与失败重试
 - ✅ **确定性纯逻辑核心**：`snake-core` / `angry-core` 无 LVGL/硬件依赖，主机单元测试各 10 个，共 20 个通过
@@ -54,9 +54,9 @@ EasyHMI 分为 5 层，详见架构图 `easyhmi-architecture.png`：
 ├────────────────────────────────────────────────────────────┤
 │ 03 RUST WORKSPACE                                          │
 │    Pure Logic Cores → Software Renderers → LVGL 9.6 UI     │
-│    → Apps / Launcher (easyhmi-launcher / 2 games)          │
+│    → Apps / Launcher (Android-style home + 2 games)        │
 ├────────────────────────────────────────────────────────────┤
-│ 04 PLATFORM BRIDGE                                        │
+│ 04 PLATFORM BRIDGE                                         │
 │    DRM/KMS · Dumb Buffer · Page Flip · evdev · 8ms poll    │
 │    ADB deploy · LVGL snapshot                              │
 ├────────────────────────────────────────────────────────────┤
@@ -74,7 +74,7 @@ crates/
 ├── snake-game/       NEON SNAKE：render.rs 软件像素渲染 + ui.rs LVGL + main.rs DRM/evdev
 ├── angry-core/       纯物理/关卡逻辑（固定 120Hz，10 单测）
 ├── angry-game/       ANGRY BIRDS：render.rs + ui.rs + main.rs
-└── launcher/         EASYHMI ARCADE 面板：预览渲染 + 卡片 + 子进程切换
+└── launcher/         模拟 Android 桌面：壁纸/图标/Dock 软件渲染 + LVGL 文本/触摸层 + 子进程切换
 ```
 
 ## 技术栈
@@ -103,7 +103,7 @@ crates/
 | 背光 | `/sys/class/backlight/backlight`，最大 255 |
 | 部署 | ADB（root），应用安装到 `/usr/bin`，rootfs 可写（UBIFS） |
 
-> 注意：同一时刻只允许一个 DRM Master 应用运行；启动器会先释放 DRM 再运行游戏，游戏 MENU 退出后重新获得 DRM 回到面板。
+> 注意：同一时刻只允许一个 DRM Master 应用运行；启动器会先释放 DRM 再运行游戏，游戏 MENU 退出后重新获得 DRM 回到桌面。
 
 ## 环境要求
 
@@ -137,7 +137,7 @@ cargo test -p snake-core -p angry-core     # 20 passed
 source scripts/env-rk3506.sh
 cargo build --release --target armv7-unknown-linux-gnueabihf
 
-# 4) 一键部署统一面板 + 两个游戏（停止旧 DRM 应用并启动面板）
+# 4) 一键部署模拟 Android 桌面 + 两个游戏（停止旧 DRM 应用并启动桌面）
 ./scripts/deploy-easyhmi-panel.sh
 
 # 5) 单独部署某个应用
@@ -162,24 +162,46 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 | `scripts/setup-host-env.sh` | 重建用户级主机开发依赖前缀（无需 root） |
 | `scripts/build-*.sh` | 构建贪吃蛇/愤怒小鸟/release 并 strip |
 | `scripts/deploy-*.sh` | 通过 ADB 推送、停止旧应用、启动并查看日志/内存 |
-| `scripts/deploy-easyhmi-panel.sh` | 部署面板 + 两个游戏到 `/usr/bin` 并启动 |
+| `scripts/deploy-easyhmi-panel.sh` | 部署桌面启动器 + 两个游戏到 `/usr/bin` 并启动 |
 | `scripts/run-hw-probe.sh` | 运行 C 硬件探针（DRM Dumb Buffer/Modeset/PageFlip + evdev 触摸） |
 
 ## 应用与游戏
 
-### EASYHMI ARCADE（统一面板）
+### 模拟 Android 桌面启动器（easyhmi-launcher）
 
-- 可执行文件：`/usr/bin/easyhmi-launcher`
-- 两张可触摸卡片：**NEON SNAKE**（青色）、**ANGRY BIRDS**（暖金）
-- 点击卡片启动对应游戏；游戏内右侧 **MENU** 按钮退出并返回面板
-- 内存：VmRSS ≈ 4.9–5.1MB
+- 可执行文件：`/usr/bin/easyhmi-launcher`；源码：`crates/launcher`（`render.rs` 软件像素渲染、`ui.rs` 手势/屏幕状态机、`calc.rs` 计算器、`calendar.rs` 日历）
+- 双页 800×480 桌面：
+  - **第 1 页（首页）**：状态栏（9:41 / 信号 / Wi-Fi / 电池）、搜索栏 “Search apps, games & more”、天气组件（24°C Sunny · Hefei, clear sky）、15 个标准应用风格图标（Clock、Calendar、Weather、Calculator、Music、Settings、Files、Maps、Play Store、Email、Notes、Recorder、Contacts、**NEON SNAKE**、**ANGRY BIRDS**）
+  - **第 2 页（Tools & widgets）**：向左滑动进入；包含日历议程小组件（29 DEC TUESDAY + 3 条日程）、天气小组件（太阳/云 + 24°C + 高低温）、7 个工具应用（Browser、Wallet、Translate、Podcast、Radio、Compass、Fitness）
+  - 两页共享底部 5 图标 Dock（Phone、Messages、Chrome、Camera、Gallery）与三键导航栏（返回/主页/多任务）；页面指示点实时反映当前页
+- 屏幕滑动切换：在桌面任意区域左右滑动即可拖动页面，松手超过 92px 阈值翻页，带 190ms ease-out 回弹动画与首尾页阻尼；滑动过程中不触发图标点击
+- 内置小应用（点击图标进入，均带应用栏返回键与底部三键导航）：
+  - **Calendar**：2026 年 12 月月视图（周二起始、今日 29 日高亮），支持前后翻月与点选日期，底部显示完整日期与日程
+  - **Calculator**：深色 Material 风格计算器，支持 + − × ÷、百分比、正负号、退格、清除、小数与连续运算，含除零错误提示
+  - **Clock**：模拟表盘（9:41）+ 数字时间 + 世界时钟（London / New York / Tokyo）
+  - **Weather**：24°C 天气主卡、逐小时预报与 5 日预报
+  - **Notes**：三则便签双栏阅读，点击切换并高亮
+  - **Music**：专辑封面、进度条与播放/暂停切换
+  - **Settings**：设备信息卡片 + Wi-Fi / Bluetooth / Auto-rotate / Location 四个可切换开关
+  - **Recorder**：录音按钮状态切换 + 实时计时（方形停止图标）
+  - **Files**：存储占用进度条 + 5 个分类列表
+  - **Maps**：手绘合肥地图、定位针与地点卡片
+  - **其余标准应用**（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Podcast、Radio、Compass、Fitness）：进入统一的 Material 风格模拟应用页，展示应用大图标、名称、简介与 `SIMULATED SYSTEM APP` 标识
+- 游戏入口：点击第 1 页第三行右侧的 **NEON SNAKE** 或 **ANGRY BIRDS** 图标进入游戏；游戏内右侧 **MENU** 按钮退出并返回桌面；启动器先释放 DRM Master 再运行游戏，游戏退出后重新初始化并回到原页面
+- 内存：桌面 VmRSS ≈ 9.0–9.1 MiB（9,176–9,344 KiB；双页画布 + 小应用画布驻留内存）；性能负荷实测见 `docs/launcher-performance.md`
 
-![EASYHMI ARCADE 启动面板](generated/screenshots/easyhmi-launcher.png)
+![模拟 Android 桌面首页（easyhmi-launcher）](generated/screenshots/easyhmi-launcher.png)
+
+![Tools & widgets 第二页](generated/screenshots/easyhmi-home-tools.png)
+
+| Calendar 小应用 | Calculator 小应用 |
+| --- | --- |
+| ![Calendar 小应用](generated/screenshots/easyhmi-calendar.png) | ![Calculator 小应用](generated/screenshots/easyhmi-calculator.png) |
 
 ### NEON SNAKE（霓虹贪吃蛇）
 
 - 可执行文件：`/usr/bin/neon-snake`；源码：`crates/snake-core` + `crates/snake-game`
-- 操作：棋盘滑动 / 右侧 D-pad 转向；中央键暂停/继续/重开；**MENU** 返回面板
+- 操作：棋盘滑动 / 右侧 D-pad 转向；中央键暂停/继续/重开；**MENU** 返回桌面
 - 玩法：随机障碍物、脉冲能量食物、碰撞 Game Over、最高分保存 `/root/.neon_snake_best`
 - 详情：`docs/neon-snake.md`
 
@@ -189,7 +211,7 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 
 - 可执行文件：`/usr/bin/angry-birds`；源码：`crates/angry-core` + `crates/angry-game`
 - 3 关：Woodland Outpost → Ice Fortress → Stone Citadel
-- 操作：按住红鸟向后拖拽瞄准（实时轨迹点），松手发射；**RESTART** 重开；**MENU** 返回面板
+- 操作：按住红鸟向后拖拽瞄准（实时轨迹点），松手发射；**RESTART** 重开；**MENU** 返回桌面
 - 物理：固定 120Hz，重力 900 px/s²，最大拖拽 64px，发射系数 9.2；木/冰/石可破坏；绿猪目标
 - 详情：`docs/angry-birds.md`
 
@@ -208,7 +230,7 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 | `generate_ui` | 生成 `scenes/<id>.json` 模板并自动校验 |
 | `build_ui` | 构建游戏/面板（RK3506 release 自动 strip）或 host core |
 | `run_simulator` | 运行 `snake-core`/`angry-core` 确定性测试，返回 passed/failed |
-| `capture_screenshot` | ADB 运行 LVGL 快照并转 PNG 到 `generated/screenshots/`，默认恢复面板 |
+| `capture_screenshot` | ADB 运行 LVGL 快照并转 PNG 到 `generated/screenshots/`，默认恢复桌面；启动器支持 `view`（`page1`/`calendar`/`calculator` 等）与 `qa_taps` 回放点击/滑动 |
 | `run_ui_test` | `core` / `hardware` / `all` 验证套件（ADB、DRM、触摸、进程、日志） |
 | `deploy_device` | 调用白名单部署脚本推送并启动应用，检查进程/日志/内存 |
 
@@ -230,14 +252,14 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 ## AI 工作流与 OpenGame 融合
 
 - **第一步（已完成）**：建立 `agents/skills/easyhmi-game/`（SKILL + 6 份 references + PROVENANCE）、`targets/rk3506/device-capability.json`、`schemas/`、`scenes/angry_birds.json`，详见 `docs/opengame-fusion-step1.md`
-- **第二步（已完成）**：实现 `easyhmi-mcp` 10 个工具并注册 OpenCode；统一面板接入，详见 `docs/opengame-fusion-step2.md`
+- **第二步（已完成）**：实现 `easyhmi-mcp` 10 个工具并注册 OpenCode；模拟 Android 桌面启动器接入，详见 `docs/opengame-fusion-step2.md`
 - **后续**：正式 UI DSL → Rust/LVGL 代码生成器、脚本化交互 playtest、OpenGame Studio 调用 EasyHMI MCP 的端到端 AI 闭环
 
 > OpenGame 借鉴仅限工作流/技能概念和验证门禁，不包含其浏览器运行时或模板源码；归属见 `agents/skills/easyhmi-game/PROVENANCE.md`。
 
 ## 开机自启动配置
 
-板端已配置开机自动启动 EASYHMI ARCADE 面板，并禁用原厂 LVGL demo：
+板端已配置开机自动启动模拟 Android 桌面，并禁用原厂 LVGL demo：
 
 - 新增 `/etc/init.d/S99easyhmi-launcher`：启动 `/usr/bin/easyhmi-launcher`，日志 `/tmp/easyhmi-launcher.log`
 - 原 `/etc/init.d/pre_init/S10lv_demo`：`rk_demo &` 与 `sleep 1` 已注释
@@ -250,7 +272,7 @@ adb shell /etc/init.d/S99easyhmi-launcher start
 adb shell /etc/init.d/S99easyhmi-launcher restart
 ```
 
-重启验证结果：`rk_demo` 未启动，`/usr/bin/easyhmi-launcher` 自动运行，DRM 800×480 `connected/enabled`，日志输出 `EASYHMI LAUNCHER panel ready`。
+重启验证结果：`rk_demo` 未启动，`/usr/bin/easyhmi-launcher` 自动运行，DRM 800×480 `connected/enabled`，日志输出 `EASYHMI LAUNCHER Android-style home ready`。
 
 ## 验证与证据
 
@@ -260,9 +282,10 @@ adb shell /etc/init.d/S99easyhmi-launcher restart
 | `angry-core` 单测 | 10 passed | `docs/angry-birds.md` |
 | DRM Modeset/Dumb Buffer/PageFlip | 3286 帧 / 45s ≈ 73.0fps | `docs/hardware-validation.md` |
 | Goodix evdev 触摸 | 17 次按下 / 200 条事件，0..799 / 0..479 | `docs/hardware-validation.md` |
-| 面板/游戏真机体验 | 两个游戏切换与 MENU 返回正常 | `docs/opengame-fusion-step2.md` |
-| LVGL 快照 | `generated/screenshots/*.png` | `easyhmi-launcher` / `neon-snake-play` / `angry-birds-drag` |
-| 运行内存 | 面板 4.9–5.1MB；游戏约 6.7–7.5MB | `adb shell` `/proc/<pid>/status` |
+| 桌面/小应用/游戏真机体验 | 双页滑动切页、桌面点击游戏图标启动、游戏内 MENU 返回桌面均通过（ADB 注入触摸验证）；Calendar / Calculator / Clock / Weather / Notes / Music / Settings / Recorder / Files / Maps 与模拟应用页通过快照脚本逐项验证 | `docs/opengame-fusion-step2.md` |
+| LVGL 快照 | `generated/screenshots/*.png` | `easyhmi-launcher` / `easyhmi-home-tools` / `easyhmi-calendar` / `easyhmi-calculator` / `neon-snake-play` / `angry-birds-drag` |
+| 启动器性能负荷 | 待机 0.60% 单核；连续滑页 28.25%/峰值 47.46%；计算器连续输入 44.82%/峰值 69.93%（约 5.3 次/秒）；冷启动就绪 0.49–0.54s；SoC 最高 45.6°C | `docs/launcher-performance.md` |
+| 运行内存 | 桌面 VmRSS 9,176–9,344 KiB（约 9.0–9.1 MiB，单线程）；游戏约 6.7–7.5MB | `adb shell` `/proc/<pid>/status` |
 
 ## 项目结构
 
@@ -274,7 +297,7 @@ easyhmi/
 │   ├── snake-game/                  # NEON SNAKE（render/ui/main）
 │   ├── angry-core/                  # 愤怒小鸟纯物理/关卡 + 10 单测
 │   ├── angry-game/                  # ANGRY BIRDS（render/ui/main）
-│   └── launcher/                    # EASYHMI ARCADE 面板
+│   └── launcher/                    # 模拟 Android 桌面 + 内置小应用（render/ui/calc/calendar/main）
 ├── mcp/                             # easyhmi-mcp（Python stdlib MCP server + README）
 ├── agents/skills/easyhmi-game/      # AI 游戏开发 Skill + references + PROVENANCE
 ├── targets/rk3506/                  # device-capability.json、lv_conf.h、目标说明
@@ -299,7 +322,8 @@ easyhmi/
 - `docs/neon-snake.md` — NEON SNAKE 设计与验证
 - `docs/angry-birds.md` — ANGRY BIRDS 设计与验证
 - `docs/opengame-fusion-step1.md` — OpenGame 融合第一步
-- `docs/opengame-fusion-step2.md` — 融合第二步（面板 + MCP）
+- `docs/opengame-fusion-step2.md` — 融合第二步（模拟 Android 桌面 + MCP）
+- `docs/launcher-performance.md` — RK3506 启动器性能负荷实测（CPU/内存/启动/频率/温度）
 - `mcp/README.md` — MCP 工具与宿主配置
 - `targets/rk3506/device-capability.json` — 设备能力真值
 - `scenes/angry_birds.json` — 场景 DSL 示例

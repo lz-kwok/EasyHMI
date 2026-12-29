@@ -1,3 +1,5 @@
+mod calc;
+mod calendar;
 mod render;
 mod ui;
 
@@ -6,7 +8,7 @@ use std::ffi::CString;
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
-use ui::{take_events, Ui, UiEvent};
+use ui::{Ui, UiEvent, take_events};
 
 const GAME_PATHS: [&str; 2] = ["/usr/bin/neon-snake", "/usr/bin/angry-birds"];
 const GAME_NAMES: [&str; 2] = ["NEON SNAKE", "ANGRY BIRDS"];
@@ -29,10 +31,7 @@ fn main() {
 
         let ev_path = CString::new("/dev/input/event0").unwrap();
         let indev = unsafe {
-            sys::lv_evdev_create(
-                sys::lv_indev_type_t_LV_INDEV_TYPE_POINTER,
-                ev_path.as_ptr(),
-            )
+            sys::lv_evdev_create(sys::lv_indev_type_t_LV_INDEV_TYPE_POINTER, ev_path.as_ptr())
         };
         if indev.is_null() {
             eprintln!("lv_evdev_create failed");
@@ -47,9 +46,14 @@ fn main() {
 
         let scr = unsafe { sys::lv_display_get_screen_active(disp) };
         let mut ui = unsafe { Ui::new(scr) };
-        ui.render_previews();
-        println!("EASYHMI LAUNCHER panel ready");
+        if let Ok(view) = std::env::var("EASYHMI_VIEW") {
+            ui.debug_view(&view);
+        }
+        println!("EASYHMI LAUNCHER Android-style home ready");
         if let Ok(path) = std::env::var("EASYHMI_SNAPSHOT") {
+            if let Ok(script) = std::env::var("EASYHMI_QA_TAPS") {
+                run_qa_script(&mut ui, &script);
+            }
             unsafe {
                 sys::lv_timer_handler();
                 dump_snapshot(scr, &path);
@@ -62,15 +66,23 @@ fn main() {
         while selection.is_none() {
             for ev in take_events() {
                 match ev {
-                    UiEvent::Select(idx) => {
-                        selection = Some(idx);
-                        break;
+                    UiEvent::PointerDown(x, y) => ui.pointer_down(x, y),
+                    UiEvent::PointerMove(x, y) => ui.pointer_move(x, y),
+                    UiEvent::PointerUp(x, y) => {
+                        selection = ui.pointer_up(x, y);
+                        if selection.is_some() {
+                            break;
+                        }
                     }
                 }
+            }
+            if selection.is_some() {
+                break;
             }
             unsafe {
                 sys::lv_timer_handler();
             }
+            ui.tick();
             thread::sleep(Duration::from_millis(8));
         }
 
@@ -90,6 +102,55 @@ fn main() {
         }
         thread::sleep(Duration::from_millis(200));
         // Loop re-initializes LVGL/DRM and shows the panel again.
+    }
+}
+
+/// QA helper for snapshot mode: replay synthetic taps/swipes before rendering.
+/// Format: `tap,x,y;swipe,x1,y1,x2,y2;wait,ms` (steps separated by `;`).
+fn run_qa_script(ui: &mut Ui, script: &str) {
+    for step in script.split(';') {
+        let parts: Vec<&str> = step.trim().split(',').map(str::trim).collect();
+        if parts.is_empty() {
+            continue;
+        }
+        let num = |i: usize| -> Option<i32> { parts.get(i).and_then(|s| s.parse::<i32>().ok()) };
+        match parts[0] {
+            "tap" => {
+                if let (Some(x), Some(y)) = (num(1), num(2)) {
+                    ui.pointer_down(x, y);
+                    let _ = ui.pointer_up(x, y);
+                }
+            }
+            "swipe" => {
+                if let (Some(x1), Some(y1), Some(x2), Some(y2)) = (num(1), num(2), num(3), num(4)) {
+                    ui.pointer_down(x1, y1);
+                    for k in 1..=10 {
+                        let x = x1 + (x2 - x1) * k / 10;
+                        let y = y1 + (y2 - y1) * k / 10;
+                        ui.pointer_move(x, y);
+                        std::thread::sleep(Duration::from_millis(8));
+                    }
+                    let _ = ui.pointer_up(x2, y2);
+                    for _ in 0..30 {
+                        ui.tick();
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                }
+            }
+            "wait" => {
+                if let Some(ms) = num(1) {
+                    for _ in 0..(ms / 20).max(1) {
+                        ui.tick();
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for _ in 0..8 {
+        ui.tick();
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 

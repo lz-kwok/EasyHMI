@@ -25,7 +25,7 @@
 | 按住红鸟并向后拖拽 | 调整弹弓拉力和角度，显示预测轨迹点 |
 | 松开手指 | 发射红鸟（速度 = 反方向 × 拉力 × 9.2） |
 | 右侧 `RESTART` 按钮 | 重开当前关卡（保留之前关卡累计分数） |
-| 右侧 `MENU` 按钮 | 退出游戏并返回 EASYHMI ARCADE 启动面板 |
+| 右侧 `MENU` 按钮 | 退出游戏并返回模拟 Android 桌面启动器 |
 
 - 拖拽命中区半径约 95px，适合 5 寸触摸屏。
 - 拖拽最大半径 64px，轨迹预览 16 个弹道点。
@@ -77,7 +77,7 @@ cargo test -p angry-core        # 10 passed
 
 - 安装路径：`/usr/bin/angry-birds`
 - 运行日志：`adb shell cat /tmp/angry-birds.log`
-- 统一入口：`./scripts/deploy-easyhmi-panel.sh` 启动 EASYHMI ARCADE 面板，从卡片进入游戏，MENU 返回面板
+- 统一入口：`./scripts/deploy-easyhmi-panel.sh` 启动模拟 Android 桌面，从桌面游戏图标进入游戏，MENU 返回桌面
 - 停止：`adb shell 'kill $(pidof angry-birds)'`
 
 ## 6. 验证记录（2026-12-29）

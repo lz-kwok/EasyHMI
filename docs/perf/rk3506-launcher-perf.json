@@ -1,0 +1,541 @@
+{
+  "test_date": "2026-12-29",
+  "device": "RK3506G (3x Cortex-A7, 99724 kB RAM, Linux 6.1.118, Buildroot 2024.02)",
+  "binary": "/usr/bin/easyhmi-launcher",
+  "measurement": "/proc sampling via /root/perf_probe.py (200ms interval), ADB injected /dev/input/event0 touch gestures",
+  "scenarios": {
+    "idle_home": {
+      "label": "idle_home",
+      "timestamp": "2021-01-01 16:27:50",
+      "pid": 3205,
+      "cmdline": "/usr/bin/easyhmi-launcher",
+      "kernel": "6.1.118",
+      "duration_s": 9.6,
+      "samples": 48,
+      "clk_tck": 100,
+      "process": {
+        "cpu_pct_avg": 0.6,
+        "cpu_pct_max": 4.79,
+        "cpu_pct_p95": 4.78,
+        "cpu_user_pct_avg": 0.3,
+        "cpu_sys_pct_avg": 0.3,
+        "cpu_seconds_total": 0.057,
+        "cpu_user_seconds": 0.029,
+        "cpu_sys_seconds": 0.029,
+        "rss_kb": {
+          "avg": 9176.0,
+          "max": 9176,
+          "min": 9176,
+          "p95": 9176
+        },
+        "vm_size_kb": {
+          "avg": 11292.0,
+          "max": 11292,
+          "min": 11292,
+          "p95": 11292
+        },
+        "vm_peak_kb": 11292,
+        "vm_hwm_kb": 9176,
+        "threads": 1,
+        "thread_names": {
+          "easyhmi-launche": 1
+        },
+        "voluntary_cs_total": 1231,
+        "voluntary_cs_per_s": 128.2,
+        "nonvoluntary_cs_total": 1,
+        "nonvoluntary_cs_per_s": 0.1,
+        "minflt_total": 0,
+        "majflt_total": 0
+      },
+      "system": {
+        "cpu_busy_pct_avg": 1.89,
+        "cpu_busy_pct_max": 3.28,
+        "core_busy_pct_avg": [
+          4.77,
+          0.19,
+          0.63
+        ],
+        "loadavg_start": "0.11 0.25 0.52 1/100 3214",
+        "loadavg_end": "0.10 0.24 0.52 1/100 3214",
+        "meminfo_start_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 11016,
+          "MemAvailable_kb": 21976,
+          "Buffers_kb": 0,
+          "Cached_kb": 10916,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "meminfo_end_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10896,
+          "MemAvailable_kb": 21872,
+          "Buffers_kb": 0,
+          "Cached_kb": 10932,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "cpu_freq_start_mhz": {
+          "cpu0": 1608.0,
+          "cpu1": 1608.0,
+          "cpu2": 1608.0
+        },
+        "cpu_freq": {
+          "cpu0": {
+            "avg_mhz": 792.2,
+            "min_mhz": 600.0,
+            "max_mhz": 1008.0
+          },
+          "cpu1": {
+            "avg_mhz": 805.2,
+            "min_mhz": 600.0,
+            "max_mhz": 1008.0
+          },
+          "cpu2": {
+            "avg_mhz": 822.2,
+            "min_mhz": 600.0,
+            "max_mhz": 1200.0
+          }
+        },
+        "thermal_start_c": {
+          "soc-thermal": 43.377
+        },
+        "thermal_max_c": 43.94,
+        "thermal_end_c": 41.125
+      },
+      "gesture": {
+        "type": "none",
+        "swipes": 0
+      }
+    },
+    "swipe_storm": {
+      "label": "swipe_storm",
+      "timestamp": "2021-01-01 16:28:03",
+      "pid": 3205,
+      "cmdline": "/usr/bin/easyhmi-launcher",
+      "kernel": "6.1.118",
+      "duration_s": 9.6,
+      "samples": 48,
+      "clk_tck": 100,
+      "process": {
+        "cpu_pct_avg": 28.25,
+        "cpu_pct_max": 47.46,
+        "cpu_pct_p95": 39.94,
+        "cpu_user_pct_avg": 27.55,
+        "cpu_sys_pct_avg": 0.7,
+        "cpu_seconds_total": 2.712,
+        "cpu_user_seconds": 2.645,
+        "cpu_sys_seconds": 0.067,
+        "rss_kb": {
+          "avg": 9344.0,
+          "max": 9344,
+          "min": 9344,
+          "p95": 9344
+        },
+        "vm_size_kb": {
+          "avg": 11292.0,
+          "max": 11292,
+          "min": 11292,
+          "p95": 11292
+        },
+        "vm_peak_kb": 11292,
+        "vm_hwm_kb": 9176,
+        "threads": 1,
+        "thread_names": {
+          "easyhmi-launche": 1
+        },
+        "voluntary_cs_total": 893,
+        "voluntary_cs_per_s": 93.0,
+        "nonvoluntary_cs_total": 351,
+        "nonvoluntary_cs_per_s": 36.6,
+        "minflt_total": 17,
+        "majflt_total": 0
+      },
+      "system": {
+        "cpu_busy_pct_avg": 11.62,
+        "cpu_busy_pct_max": 16.39,
+        "core_busy_pct_avg": [
+          10.36,
+          5.52,
+          19.34
+        ],
+        "loadavg_start": "0.09 0.24 0.51 1/100 3217",
+        "loadavg_end": "0.15 0.25 0.51 2/99 3219",
+        "meminfo_start_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 11164,
+          "MemAvailable_kb": 22148,
+          "Buffers_kb": 0,
+          "Cached_kb": 10944,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "meminfo_end_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10912,
+          "MemAvailable_kb": 21892,
+          "Buffers_kb": 0,
+          "Cached_kb": 10948,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "cpu_freq_start_mhz": {
+          "cpu0": 1608.0,
+          "cpu1": 1608.0,
+          "cpu2": 1608.0
+        },
+        "cpu_freq": {
+          "cpu0": {
+            "avg_mhz": 1121.7,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          },
+          "cpu1": {
+            "avg_mhz": 1132.3,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          },
+          "cpu2": {
+            "avg_mhz": 1132.3,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          }
+        },
+        "thermal_start_c": {
+          "soc-thermal": 44.503
+        },
+        "thermal_max_c": 45.63,
+        "thermal_end_c": 42.814
+      },
+      "gesture": {
+        "type": "swipe",
+        "swipes": 18
+      }
+    },
+    "calendar_idle": {
+      "label": "calendar_idle",
+      "timestamp": "2021-01-01 16:28:16",
+      "pid": 3205,
+      "cmdline": "/usr/bin/easyhmi-launcher",
+      "kernel": "6.1.118",
+      "duration_s": 7.8,
+      "samples": 39,
+      "clk_tck": 100,
+      "process": {
+        "cpu_pct_avg": 0.49,
+        "cpu_pct_max": 4.79,
+        "cpu_pct_p95": 4.77,
+        "cpu_user_pct_avg": 0.24,
+        "cpu_sys_pct_avg": 0.25,
+        "cpu_seconds_total": 0.038,
+        "cpu_user_seconds": 0.019,
+        "cpu_sys_seconds": 0.019,
+        "rss_kb": {
+          "avg": 9344.0,
+          "max": 9344,
+          "min": 9344,
+          "p95": 9344
+        },
+        "vm_size_kb": {
+          "avg": 11292.0,
+          "max": 11292,
+          "min": 11292,
+          "p95": 11292
+        },
+        "vm_peak_kb": 11292,
+        "vm_hwm_kb": 9344,
+        "threads": 1,
+        "thread_names": {
+          "easyhmi-launche": 1
+        },
+        "voluntary_cs_total": 984,
+        "voluntary_cs_per_s": 126.2,
+        "nonvoluntary_cs_total": 1,
+        "nonvoluntary_cs_per_s": 0.1,
+        "minflt_total": 0,
+        "majflt_total": 0
+      },
+      "system": {
+        "cpu_busy_pct_avg": 1.92,
+        "cpu_busy_pct_max": 7.14,
+        "core_busy_pct_avg": [
+          0.12,
+          5.02,
+          0.53
+        ],
+        "loadavg_start": "0.14 0.24 0.51 1/99 3224",
+        "loadavg_end": "0.11 0.23 0.51 1/100 3225",
+        "meminfo_start_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10848,
+          "MemAvailable_kb": 21840,
+          "Buffers_kb": 0,
+          "Cached_kb": 10964,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "meminfo_end_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10820,
+          "MemAvailable_kb": 21812,
+          "Buffers_kb": 0,
+          "Cached_kb": 10964,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "cpu_freq_start_mhz": {
+          "cpu0": 1608.0,
+          "cpu1": 1608.0,
+          "cpu2": 1608.0
+        },
+        "cpu_freq": {
+          "cpu0": {
+            "avg_mhz": 795.1,
+            "min_mhz": 600.0,
+            "max_mhz": 1008.0
+          },
+          "cpu1": {
+            "avg_mhz": 816.0,
+            "min_mhz": 600.0,
+            "max_mhz": 1200.0
+          },
+          "cpu2": {
+            "avg_mhz": 831.6,
+            "min_mhz": 600.0,
+            "max_mhz": 1200.0
+          }
+        },
+        "thermal_start_c": {
+          "soc-thermal": 42.814
+        },
+        "thermal_max_c": 43.94,
+        "thermal_end_c": 40.562
+      },
+      "gesture": {
+        "type": "none",
+        "swipes": 0
+      }
+    },
+    "recorder_active": {
+      "label": "recorder_active",
+      "timestamp": "2021-01-01 16:28:28",
+      "pid": 3205,
+      "cmdline": "/usr/bin/easyhmi-launcher",
+      "kernel": "6.1.118",
+      "duration_s": 7.6,
+      "samples": 38,
+      "clk_tck": 100,
+      "process": {
+        "cpu_pct_avg": 0.74,
+        "cpu_pct_max": 4.73,
+        "cpu_pct_p95": 4.73,
+        "cpu_user_pct_avg": 0.62,
+        "cpu_sys_pct_avg": 0.12,
+        "cpu_seconds_total": 0.057,
+        "cpu_user_seconds": 0.047,
+        "cpu_sys_seconds": 0.009,
+        "rss_kb": {
+          "avg": 9344.0,
+          "max": 9344,
+          "min": 9344,
+          "p95": 9344
+        },
+        "vm_size_kb": {
+          "avg": 11292.0,
+          "max": 11292,
+          "min": 11292,
+          "p95": 11292
+        },
+        "vm_peak_kb": 11292,
+        "vm_hwm_kb": 9344,
+        "threads": 1,
+        "thread_names": {
+          "easyhmi-launche": 1
+        },
+        "voluntary_cs_total": 982,
+        "voluntary_cs_per_s": 129.2,
+        "nonvoluntary_cs_total": 2,
+        "nonvoluntary_cs_per_s": 0.3,
+        "minflt_total": 0,
+        "majflt_total": 0
+      },
+      "system": {
+        "cpu_busy_pct_avg": 2.28,
+        "cpu_busy_pct_max": 3.28,
+        "core_busy_pct_avg": [
+          0.12,
+          0.48,
+          6.57
+        ],
+        "loadavg_start": "0.11 0.23 0.51 1/100 3235",
+        "loadavg_end": "0.18 0.24 0.51 1/100 3235",
+        "meminfo_start_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 11060,
+          "MemAvailable_kb": 22056,
+          "Buffers_kb": 0,
+          "Cached_kb": 10972,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "meminfo_end_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10772,
+          "MemAvailable_kb": 21768,
+          "Buffers_kb": 0,
+          "Cached_kb": 10972,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "cpu_freq_start_mhz": {
+          "cpu0": 1608.0,
+          "cpu1": 1608.0,
+          "cpu2": 1608.0
+        },
+        "cpu_freq": {
+          "cpu0": {
+            "avg_mhz": 829.5,
+            "min_mhz": 600.0,
+            "max_mhz": 1296.0
+          },
+          "cpu1": {
+            "avg_mhz": 874.1,
+            "min_mhz": 600.0,
+            "max_mhz": 1296.0
+          },
+          "cpu2": {
+            "avg_mhz": 953.3,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          }
+        },
+        "thermal_start_c": {
+          "soc-thermal": 42.251
+        },
+        "thermal_max_c": 43.94,
+        "thermal_end_c": 38.8
+      },
+      "gesture": {
+        "type": "none",
+        "swipes": 0
+      }
+    },
+    "calculator_input": {
+      "label": "calculator_input",
+      "timestamp": "2021-01-01 16:28:50",
+      "pid": 3205,
+      "cmdline": "/usr/bin/easyhmi-launcher",
+      "kernel": "6.1.118",
+      "duration_s": 9.6,
+      "samples": 48,
+      "clk_tck": 100,
+      "process": {
+        "cpu_pct_avg": 44.82,
+        "cpu_pct_max": 69.93,
+        "cpu_pct_p95": 52.87,
+        "cpu_user_pct_avg": 44.72,
+        "cpu_sys_pct_avg": 0.1,
+        "cpu_seconds_total": 4.303,
+        "cpu_user_seconds": 4.293,
+        "cpu_sys_seconds": 0.01,
+        "rss_kb": {
+          "avg": 9344.0,
+          "max": 9344,
+          "min": 9344,
+          "p95": 9344
+        },
+        "vm_size_kb": {
+          "avg": 11292.0,
+          "max": 11292,
+          "min": 11292,
+          "p95": 11292
+        },
+        "vm_peak_kb": 11292,
+        "vm_hwm_kb": 9344,
+        "threads": 1,
+        "thread_names": {
+          "easyhmi-launche": 1
+        },
+        "voluntary_cs_total": 720,
+        "voluntary_cs_per_s": 75.0,
+        "nonvoluntary_cs_total": 472,
+        "nonvoluntary_cs_per_s": 49.2,
+        "minflt_total": 1,
+        "majflt_total": 6
+      },
+      "system": {
+        "cpu_busy_pct_avg": 17.07,
+        "cpu_busy_pct_max": 20.97,
+        "core_busy_pct_avg": [
+          6.72,
+          23.9,
+          20.43
+        ],
+        "loadavg_start": "0.15 0.23 0.50 1/100 3245",
+        "loadavg_end": "0.13 0.23 0.49 2/100 3246",
+        "meminfo_start_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10996,
+          "MemAvailable_kb": 21992,
+          "Buffers_kb": 0,
+          "Cached_kb": 10976,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "meminfo_end_kb": {
+          "MemTotal_kb": 99724,
+          "MemFree_kb": 10820,
+          "MemAvailable_kb": 21824,
+          "Buffers_kb": 0,
+          "Cached_kb": 11000,
+          "SwapTotal_kb": 0,
+          "SwapFree_kb": 0
+        },
+        "cpu_freq_start_mhz": {
+          "cpu0": 1608.0,
+          "cpu1": 1608.0,
+          "cpu2": 1608.0
+        },
+        "cpu_freq": {
+          "cpu0": {
+            "avg_mhz": 1089.3,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          },
+          "cpu1": {
+            "avg_mhz": 1135.3,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          },
+          "cpu2": {
+            "avg_mhz": 1181.7,
+            "min_mhz": 600.0,
+            "max_mhz": 1608.0
+          }
+        },
+        "thermal_start_c": {
+          "soc-thermal": 41.688
+        },
+        "thermal_max_c": 45.07,
+        "thermal_end_c": 41.688
+      },
+      "gesture": {
+        "type": "calc",
+        "swipes": 0,
+        "taps": 51
+      }
+    }
+  },
+  "startup": {
+    "method": "3 cold runs, Popen until stdout line 'EASYHMI LAUNCHER Android-style home ready'",
+    "runs_ms": [
+      537.4,
+      544.0,
+      491.4
+    ],
+    "avg_ms": 524.3,
+    "min_ms": 491.4,
+    "max_ms": 544.0
+  },
+  "note": "Board RTC was not battery-backed; raw scenario timestamps show 2021-01-01. Actual test date is 2026-12-29 (host date)."
+}

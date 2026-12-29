@@ -1,19 +1,38 @@
-//! Launcher panel UI: two game cards rendered with LVGL panels + software preview canvases.
+//! Simulated Android desktop and built-in mini apps for the EasyHMI launcher.
+//!
+//! Software canvases paint the wallpaper, icons, widgets and app chrome. LVGL
+//! labels sit above the canvases, and one transparent full-screen touch layer
+//! handles taps, horizontal page swipes and the page-snap animation.
 
+use crate::calc::{CalcKey, CalcOp, CalcState};
+use crate::calendar::{
+    WEEKDAYS_SHORT, date_label, days_in_month, month_title, next_month, prev_month, weekday,
+};
 use crate::render::{
-    draw_birds_preview, draw_snake_preview, PREVIEW_H, PREVIEW_W,
+    APP_NAV_Y, AppKind, AppRenderState, CAL_GRID_H, CAL_GRID_Y, CAL_INFO_Y, CAL_NEXT_RECT,
+    CAL_PREV_RECT, CAL_ROWS, CAL_WIDGET_RECT, CALC_KEYS, DOCK_APPS, GRID_APPS, MUSIC_PLAY_CENTER,
+    MUSIC_PLAY_RADIUS, RECORDER_CENTER, RECORDER_HIT_RADIUS, SCREEN_H, SCREEN_W, TOOLS_APPS,
+    WEATHER_WIDGET_RECT, app_title, cal_cell_rect, cal_col_bounds, calc_key_rect, calc_key_style,
+    dock_icon_center, generic_app_text, grid_cell_rect, grid_icon_center, is_dark_app,
+    note_row_rect, render_app, render_home_page, settings_row_rect, tools_cell_rect,
+    tools_icon_center,
 };
 use core::ffi::c_void;
 use rs_lvgl::sys;
 use std::cell::RefCell;
 use std::ffi::CString;
+use std::time::{Duration, Instant};
 
-const ACT_SNAKE: usize = 1;
-const ACT_BIRDS: usize = 2;
+const PAGE_W: i32 = SCREEN_W;
+const PAGE_COUNT: usize = 2;
+const GAME_SNAKE: usize = 0;
+const GAME_BIRDS: usize = 1;
 
 #[derive(Clone, Copy, Debug)]
 pub enum UiEvent {
-    Select(usize),
+    PointerDown(i32, i32),
+    PointerMove(i32, i32),
+    PointerUp(i32, i32),
 }
 
 thread_local! {
@@ -36,43 +55,32 @@ fn cstr(s: &str) -> CString {
     CString::new(s).unwrap_or_else(|_| CString::new("").unwrap())
 }
 
-unsafe fn set_bg_grad(
-    obj: *mut sys::lv_obj_t,
-    top: u32,
-    bottom: u32,
-    radius: i32,
-    border: u32,
-    border_w: i32,
-    shadow: u32,
-    shadow_w: i32,
-    shadow_opa: u8,
-) {
-    unsafe {
-        sys::lv_obj_set_style_bg_opa(obj, 255, 0);
-        sys::lv_obj_set_style_bg_color(obj, color(top), 0);
-        sys::lv_obj_set_style_bg_grad_color(obj, color(bottom), 0);
-        sys::lv_obj_set_style_bg_grad_dir(obj, sys::lv_grad_dir_t_LV_GRAD_DIR_VER, 0);
-        sys::lv_obj_set_style_radius(obj, radius, 0);
-        sys::lv_obj_set_style_border_color(obj, color(border), 0);
-        sys::lv_obj_set_style_border_width(obj, border_w, 0);
-        sys::lv_obj_set_style_border_opa(obj, 220, 0);
-        sys::lv_obj_set_style_shadow_color(obj, color(shadow), 0);
-        sys::lv_obj_set_style_shadow_width(obj, shadow_w, 0);
-        sys::lv_obj_set_style_shadow_opa(obj, shadow_opa, 0);
-        sys::lv_obj_set_style_shadow_offset_y(obj, 3, 0);
-        sys::lv_obj_set_style_clip_corner(obj, true, 0);
-        sys::lv_obj_set_style_pad_all(obj, 0, 0);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+fn lv_align(a: Align) -> sys::lv_text_align_t {
+    match a {
+        Align::Left => sys::lv_text_align_t_LV_TEXT_ALIGN_LEFT,
+        Align::Center => sys::lv_text_align_t_LV_TEXT_ALIGN_CENTER,
+        Align::Right => sys::lv_text_align_t_LV_TEXT_ALIGN_RIGHT,
     }
 }
 
-unsafe fn make_label(
+#[allow(clippy::too_many_arguments)]
+unsafe fn add_label(
     parent: *mut sys::lv_obj_t,
     text: &str,
     font: *const sys::lv_font_t,
     text_color: u32,
-    align: sys::lv_align_t,
-    x_ofs: i32,
-    y_ofs: i32,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    align: Align,
 ) -> *mut sys::lv_obj_t {
     unsafe {
         let label = sys::lv_label_create(parent);
@@ -80,210 +88,1700 @@ unsafe fn make_label(
         sys::lv_label_set_text(label, c.as_ptr());
         sys::lv_obj_set_style_text_font(label, font, 0);
         sys::lv_obj_set_style_text_color(label, color(text_color), 0);
-        sys::lv_obj_set_style_text_align(label, sys::lv_text_align_t_LV_TEXT_ALIGN_CENTER, 0);
-        sys::lv_obj_align(label, align, x_ofs, y_ofs);
+        sys::lv_obj_set_style_text_align(label, lv_align(align), 0);
+        sys::lv_obj_set_pos(label, x, y);
+        if width > 0 {
+            sys::lv_obj_set_size(label, width, if height > 0 { height } else { 16 });
+        }
         label
     }
 }
 
-unsafe extern "C" fn card_cb(ev: *mut sys::lv_event_t) {
-    let code = unsafe { sys::lv_event_get_code(ev) };
-    if code != sys::lv_event_code_t_LV_EVENT_CLICKED {
-        return;
+unsafe fn add_outlined(
+    parent: *mut sys::lv_obj_t,
+    text: &str,
+    font: *const sys::lv_font_t,
+    text_color: u32,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    align: Align,
+) -> *mut sys::lv_obj_t {
+    unsafe {
+        let label = add_label(parent, text, font, text_color, x, y, width, height, align);
+        sys::lv_obj_set_style_text_outline_stroke_color(label, color(0x08131F), 0);
+        sys::lv_obj_set_style_text_outline_stroke_width(label, 1, 0);
+        sys::lv_obj_set_style_text_outline_stroke_opa(label, 175, 0);
+        label
     }
-    let action = unsafe { sys::lv_event_get_user_data(ev) as usize };
-    match action {
-        ACT_SNAKE => push_event(UiEvent::Select(0)),
-        ACT_BIRDS => push_event(UiEvent::Select(1)),
-        _ => {}
+}
+
+unsafe fn set_label_text(label: *mut sys::lv_obj_t, text: &str) {
+    unsafe {
+        if label.is_null() {
+            return;
+        }
+        let c = cstr(text);
+        sys::lv_label_set_text(label, c.as_ptr());
+    }
+}
+
+unsafe fn active_point() -> Option<(i32, i32)> {
+    unsafe {
+        let indev = sys::lv_indev_active();
+        if indev.is_null() {
+            return None;
+        }
+        let mut pt = sys::lv_point_t { x: 0, y: 0 };
+        sys::lv_indev_get_point(indev, &mut pt);
+        Some((pt.x, pt.y))
+    }
+}
+
+unsafe extern "C" fn touch_cb(ev: *mut sys::lv_event_t) {
+    let code = unsafe { sys::lv_event_get_code(ev) };
+    let Some((x, y)) = (unsafe { active_point() }) else {
+        return;
+    };
+    if code == sys::lv_event_code_t_LV_EVENT_PRESSED {
+        push_event(UiEvent::PointerDown(x, y));
+    } else if code == sys::lv_event_code_t_LV_EVENT_PRESSING {
+        push_event(UiEvent::PointerMove(x, y));
+    } else if code == sys::lv_event_code_t_LV_EVENT_RELEASED
+        || code == sys::lv_event_code_t_LV_EVENT_PRESS_LOST
+    {
+        push_event(UiEvent::PointerUp(x, y));
+    }
+}
+
+unsafe fn make_layer(
+    parent: *mut sys::lv_obj_t,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+) -> *mut sys::lv_obj_t {
+    unsafe {
+        let obj = sys::lv_obj_create(parent);
+        sys::lv_obj_remove_style_all(obj);
+        sys::lv_obj_set_pos(obj, x, y);
+        sys::lv_obj_set_size(obj, w, h);
+        sys::lv_obj_set_scrollable(obj, false);
+        sys::lv_obj_set_clickable(obj, false);
+        sys::lv_obj_set_style_pad_all(obj, 0, 0);
+        sys::lv_obj_set_style_border_width(obj, 0, 0);
+        sys::lv_obj_set_style_bg_opa(obj, 0, 0);
+        obj
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Screen {
+    Home,
+    App(AppKind),
+}
+
+struct ScrollAnim {
+    from: i32,
+    to: i32,
+    target_page: usize,
+    start: Instant,
+    duration: Duration,
+}
+
+fn in_rect(x: i32, y: i32, rect: (i32, i32, i32, i32)) -> bool {
+    let (rx, ry, rw, rh) = rect;
+    x >= rx && x < rx + rw && y >= ry && y < ry + rh
+}
+
+fn calc_key_from_idx(idx: usize) -> CalcKey {
+    match idx {
+        0 => CalcKey::Clear,
+        1 => CalcKey::Delete,
+        2 => CalcKey::Percent,
+        3 => CalcKey::Op(CalcOp::Div),
+        4 => CalcKey::Digit(7),
+        5 => CalcKey::Digit(8),
+        6 => CalcKey::Digit(9),
+        7 => CalcKey::Op(CalcOp::Mul),
+        8 => CalcKey::Digit(4),
+        9 => CalcKey::Digit(5),
+        10 => CalcKey::Digit(6),
+        11 => CalcKey::Op(CalcOp::Sub),
+        12 => CalcKey::Digit(1),
+        13 => CalcKey::Digit(2),
+        14 => CalcKey::Digit(3),
+        15 => CalcKey::Op(CalcOp::Add),
+        16 => CalcKey::Negate,
+        17 => CalcKey::Digit(0),
+        18 => CalcKey::Dot,
+        19 => CalcKey::Equals,
+        _ => CalcKey::Clear,
     }
 }
 
 pub struct Ui {
-    snake_canvas: *mut sys::lv_obj_t,
-    birds_canvas: *mut sys::lv_obj_t,
-    snake_buf: Box<[u32]>,
-    birds_buf: Box<[u32]>,
+    screen: Screen,
+    page: usize,
+    return_page: usize,
+    scroll_x: i32,
+    anim: Option<ScrollAnim>,
+    home_strip: *mut sys::lv_obj_t,
+    pages: [*mut sys::lv_obj_t; PAGE_COUNT],
+    _page_bufs: Vec<Box<[u32]>>,
+    app_root: *mut sys::lv_obj_t,
+    app_canvas: *mut sys::lv_obj_t,
+    app_labels: *mut sys::lv_obj_t,
+    app_buf: Box<[u32]>,
+    // Mini-app state.
+    cal_year: i32,
+    cal_month: u32,
+    cal_selected: u32,
+    calc: CalcState,
+    notes_selected: usize,
+    music_playing: bool,
+    toggles: [bool; 4],
+    recording: bool,
+    record_started: Option<Instant>,
+    record_elapsed: u64,
+    recorder_timer_label: *mut sys::lv_obj_t,
+    // Touch state.
+    touch_down: bool,
+    touch_start: (i32, i32),
+    drag_base: i32,
+    dragging: bool,
 }
 
 impl Ui {
     pub unsafe fn new(scr: *mut sys::lv_obj_t) -> Self {
         unsafe {
             sys::lv_obj_set_style_bg_opa(scr, 255, 0);
-            sys::lv_obj_set_style_bg_color(scr, color(0x0C1630), 0);
-            sys::lv_obj_set_style_bg_grad_color(scr, color(0x03050C), 0);
-            sys::lv_obj_set_style_bg_grad_dir(scr, sys::lv_grad_dir_t_LV_GRAD_DIR_VER, 0);
+            sys::lv_obj_set_style_bg_color(scr, color(0x0A1424), 0);
+            sys::lv_obj_set_style_pad_all(scr, 0, 0);
+            sys::lv_obj_set_style_border_width(scr, 0, 0);
             sys::lv_obj_set_scrollable(scr, false);
 
-            make_label(
-                scr,
-                "EASYHMI ARCADE",
-                &sys::lv_font_montserrat_48,
-                0x7DF9FF,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                22,
-            );
-            make_label(
-                scr,
-                "SELECT A GAME TO LAUNCH",
-                &sys::lv_font_montserrat_16,
-                0xB7D9EA,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                82,
-            );
-            make_label(
-                scr,
-                "RK3506  |  800x480  |  DRM/EVDEV TOUCH",
-                &sys::lv_font_montserrat_12,
-                0x6E93B3,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                108,
-            );
+            // ---- Home carousel: two independently rendered 800x480 pages ----
+            let home_strip = make_layer(scr, 0, 0, SCREEN_W, SCREEN_H);
+            let mut page_bufs: Vec<Box<[u32]>> = Vec::with_capacity(PAGE_COUNT);
+            let mut pages: [*mut sys::lv_obj_t; PAGE_COUNT] = [std::ptr::null_mut(); PAGE_COUNT];
+            for (i, slot) in pages.iter_mut().enumerate() {
+                let mut buf = vec![0u32; (SCREEN_W * SCREEN_H) as usize].into_boxed_slice();
+                render_home_page(&mut buf, i);
+                let page = make_layer(home_strip, i as i32 * PAGE_W, 0, SCREEN_W, SCREEN_H);
+                let canvas = sys::lv_canvas_create(page);
+                sys::lv_obj_remove_style_all(canvas);
+                sys::lv_obj_set_pos(canvas, 0, 0);
+                sys::lv_obj_set_size(canvas, SCREEN_W, SCREEN_H);
+                sys::lv_obj_set_clickable(canvas, false);
+                sys::lv_obj_set_scrollable(canvas, false);
+                sys::lv_canvas_set_buffer(
+                    canvas,
+                    buf.as_mut_ptr() as *mut c_void,
+                    SCREEN_W,
+                    SCREEN_H,
+                    sys::lv_color_format_t_LV_COLOR_FORMAT_XRGB8888,
+                );
+                page_bufs.push(buf);
+                *slot = page;
+            }
+            build_home_labels(pages[0], 0);
+            build_home_labels(pages[1], 1);
 
-            // ---- Card 1: NEON SNAKE ----
-            let card1 = sys::lv_obj_create(scr);
-            sys::lv_obj_remove_style_all(card1);
-            sys::lv_obj_set_pos(card1, 48, 142);
-            sys::lv_obj_set_size(card1, 336, 300);
-            sys::lv_obj_set_scrollable(card1, false);
-            sys::lv_obj_set_clickable(card1, true);
-            set_bg_grad(card1, 0x10283F, 0x07101E, 20, 0x2AD9F5, 2, 0x00B8FF, 18, 110);
-            sys::lv_obj_set_style_bg_color(card1, color(0x163B57), sys::lv_state_t_LV_STATE_PRESSED as u32);
-            sys::lv_obj_set_style_bg_grad_color(card1, color(0x0B1B2D), sys::lv_state_t_LV_STATE_PRESSED as u32);
-            let mut snake_buf = vec![0u32; (PREVIEW_W * PREVIEW_H) as usize];
-            let snake_canvas = sys::lv_canvas_create(card1);
-            sys::lv_obj_remove_style_all(snake_canvas);
-            sys::lv_obj_set_pos(snake_canvas, 23, 18);
-            sys::lv_obj_set_size(snake_canvas, PREVIEW_W, PREVIEW_H);
-            sys::lv_obj_set_clickable(snake_canvas, false);
-            sys::lv_obj_set_scrollable(snake_canvas, false);
+            // ---- App screen container (hidden while on the home screens) ----
+            let app_root = make_layer(scr, 0, 0, SCREEN_W, SCREEN_H);
+            sys::lv_obj_set_hidden(app_root, true);
+            let mut app_buf = vec![0u32; (SCREEN_W * SCREEN_H) as usize].into_boxed_slice();
+            render_app(&mut app_buf, AppKind::Calendar, &AppRenderState::default());
+            let app_canvas = sys::lv_canvas_create(app_root);
+            sys::lv_obj_remove_style_all(app_canvas);
+            sys::lv_obj_set_pos(app_canvas, 0, 0);
+            sys::lv_obj_set_size(app_canvas, SCREEN_W, SCREEN_H);
+            sys::lv_obj_set_clickable(app_canvas, false);
+            sys::lv_obj_set_scrollable(app_canvas, false);
             sys::lv_canvas_set_buffer(
-                snake_canvas,
-                snake_buf.as_mut_ptr() as *mut c_void,
-                PREVIEW_W,
-                PREVIEW_H,
+                app_canvas,
+                app_buf.as_mut_ptr() as *mut c_void,
+                SCREEN_W,
+                SCREEN_H,
                 sys::lv_color_format_t_LV_COLOR_FORMAT_XRGB8888,
             );
-            make_label(
-                card1,
-                "NEON SNAKE",
-                &sys::lv_font_montserrat_28,
-                0x7DF9FF,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                170,
-            );
-            make_label(
-                card1,
-                "Swipe / D-Pad  |  Obstacles  |  High Score",
-                &sys::lv_font_montserrat_12,
-                0xB7D9EA,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                210,
-            );
-            make_label(
-                card1,
-                "PLAY  >",
-                &sys::lv_font_montserrat_24,
-                0xFFD166,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                250,
-            );
-            sys::lv_obj_add_event_cb(
-                card1,
-                Some(card_cb),
-                sys::lv_event_code_t_LV_EVENT_CLICKED,
-                ACT_SNAKE as *mut c_void,
-            );
+            let app_labels = make_layer(app_root, 0, 0, SCREEN_W, SCREEN_H);
 
-            // ---- Card 2: ANGRY BIRDS ----
-            let card2 = sys::lv_obj_create(scr);
-            sys::lv_obj_remove_style_all(card2);
-            sys::lv_obj_set_pos(card2, 416, 142);
-            sys::lv_obj_set_size(card2, 336, 300);
-            sys::lv_obj_set_scrollable(card2, false);
-            sys::lv_obj_set_clickable(card2, true);
-            set_bg_grad(card2, 0x2B1B16, 0x0D0A0C, 20, 0xFFB703, 2, 0xFF8A00, 18, 100);
-            sys::lv_obj_set_style_bg_color(card2, color(0x4A2A1A), sys::lv_state_t_LV_STATE_PRESSED as u32);
-            sys::lv_obj_set_style_bg_grad_color(card2, color(0x1A1010), sys::lv_state_t_LV_STATE_PRESSED as u32);
-            let mut birds_buf = vec![0u32; (PREVIEW_W * PREVIEW_H) as usize];
-            let birds_canvas = sys::lv_canvas_create(card2);
-            sys::lv_obj_remove_style_all(birds_canvas);
-            sys::lv_obj_set_pos(birds_canvas, 23, 18);
-            sys::lv_obj_set_size(birds_canvas, PREVIEW_W, PREVIEW_H);
-            sys::lv_obj_set_clickable(birds_canvas, false);
-            sys::lv_obj_set_scrollable(birds_canvas, false);
-            sys::lv_canvas_set_buffer(
-                birds_canvas,
-                birds_buf.as_mut_ptr() as *mut c_void,
-                PREVIEW_W,
-                PREVIEW_H,
-                sys::lv_color_format_t_LV_COLOR_FORMAT_XRGB8888,
-            );
-            make_label(
-                card2,
-                "ANGRY BIRDS",
-                &sys::lv_font_montserrat_28,
-                0xFFB703,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                170,
-            );
-            make_label(
-                card2,
-                "Drag Slingshot  |  Physics  |  3 Levels",
-                &sys::lv_font_montserrat_12,
-                0xF4E3C8,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                210,
-            );
-            make_label(
-                card2,
-                "PLAY  >",
-                &sys::lv_font_montserrat_24,
-                0xFFD166,
-                sys::lv_align_t_LV_ALIGN_TOP_MID,
-                0,
-                250,
-            );
-            sys::lv_obj_add_event_cb(
-                card2,
-                Some(card_cb),
-                sys::lv_event_code_t_LV_EVENT_CLICKED,
-                ACT_BIRDS as *mut c_void,
-            );
+            // ---- Full-screen touch layer on top of everything ----
+            let touch = make_layer(scr, 0, 0, SCREEN_W, SCREEN_H);
+            sys::lv_obj_set_clickable(touch, true);
+            sys::lv_obj_set_style_bg_opa(touch, 0, 0);
+            for code in [
+                sys::lv_event_code_t_LV_EVENT_PRESSED,
+                sys::lv_event_code_t_LV_EVENT_PRESSING,
+                sys::lv_event_code_t_LV_EVENT_RELEASED,
+                sys::lv_event_code_t_LV_EVENT_PRESS_LOST,
+            ] {
+                sys::lv_obj_add_event_cb(touch, Some(touch_cb), code, std::ptr::null_mut());
+            }
 
-            make_label(
-                scr,
-                "TAP A CARD TO PLAY   |   USE MENU IN GAME TO RETURN TO PANEL",
-                &sys::lv_font_montserrat_12,
-                0x7C9BB5,
-                sys::lv_align_t_LV_ALIGN_BOTTOM_MID,
-                0,
-                -12,
-            );
+            let ui = Self {
+                screen: Screen::Home,
+                page: 0,
+                return_page: 0,
+                scroll_x: 0,
+                anim: None,
+                home_strip,
+                pages,
+                _page_bufs: page_bufs,
+                app_root,
+                app_canvas,
+                app_labels,
+                app_buf,
+                cal_year: 2026,
+                cal_month: 12,
+                cal_selected: 29,
+                calc: CalcState::default(),
+                notes_selected: 0,
+                music_playing: false,
+                toggles: [true, false, false, true],
+                recording: false,
+                record_started: None,
+                record_elapsed: 0,
+                recorder_timer_label: std::ptr::null_mut(),
+                touch_down: false,
+                touch_start: (0, 0),
+                drag_base: 0,
+                dragging: false,
+            };
+            ui.position_pages();
+            ui
+        }
+    }
 
-            Self {
-                snake_canvas,
-                birds_canvas,
-                snake_buf: snake_buf.into_boxed_slice(),
-                birds_buf: birds_buf.into_boxed_slice(),
+    fn app_state(&self) -> AppRenderState {
+        AppRenderState {
+            cal_year: self.cal_year,
+            cal_month: self.cal_month,
+            cal_selected: self.cal_selected,
+            notes_selected: self.notes_selected,
+            music_playing: self.music_playing,
+            toggles: self.toggles,
+            recording: self.recording,
+            recording_secs: self.record_elapsed,
+        }
+    }
+
+    unsafe fn position_pages(&self) {
+        unsafe {
+            for (i, &page) in self.pages.iter().enumerate() {
+                sys::lv_obj_set_pos(page, i as i32 * PAGE_W + self.scroll_x, 0);
             }
         }
     }
 
-    pub fn render_previews(&mut self) {
-        draw_snake_preview(&mut self.snake_buf);
-        draw_birds_preview(&mut self.birds_buf);
-        unsafe {
-            sys::lv_obj_invalidate(self.snake_canvas);
-            sys::lv_obj_invalidate(self.birds_canvas);
+    fn finish_anim(&mut self) {
+        if let Some(anim) = self.anim.take() {
+            self.scroll_x = anim.to;
+            self.page = anim.target_page;
+            unsafe {
+                self.position_pages();
+            }
         }
+    }
+
+    fn open_app(&mut self, kind: AppKind) {
+        self.finish_anim();
+        self.return_page = self.page;
+        self.screen = Screen::App(kind);
+        unsafe {
+            sys::lv_obj_set_hidden(self.home_strip, true);
+            sys::lv_obj_set_hidden(self.app_root, false);
+        }
+        self.refresh_app();
+    }
+
+    fn go_home(&mut self, main_page: bool) {
+        self.screen = Screen::Home;
+        self.page = if main_page { 0 } else { self.return_page };
+        self.scroll_x = -(self.page as i32) * PAGE_W;
+        self.anim = None;
+        self.recording = false;
+        self.record_started = None;
+        self.record_elapsed = 0;
+        self.recorder_timer_label = std::ptr::null_mut();
+        unsafe {
+            sys::lv_obj_set_hidden(self.app_root, true);
+            sys::lv_obj_set_hidden(self.home_strip, false);
+            self.position_pages();
+            sys::lv_obj_invalidate(self.home_strip);
+        }
+    }
+
+    fn refresh_app(&mut self) {
+        let Screen::App(kind) = self.screen else {
+            return;
+        };
+        let state = self.app_state();
+        self.recorder_timer_label = std::ptr::null_mut();
+        unsafe {
+            sys::lv_obj_clean(self.app_labels);
+            render_app(&mut self.app_buf, kind, &state);
+            sys::lv_obj_invalidate(self.app_canvas);
+            let timer = build_app_labels(self.app_labels, kind, &state, &self.calc);
+            if kind == AppKind::Recorder {
+                self.recorder_timer_label = timer;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Pointer handling
+    // ------------------------------------------------------------------
+
+    pub fn pointer_down(&mut self, x: i32, y: i32) {
+        self.finish_anim();
+        self.touch_down = true;
+        self.touch_start = (x, y);
+        self.drag_base = self.scroll_x;
+        self.dragging = false;
+        let _ = y;
+    }
+
+    pub fn pointer_move(&mut self, x: i32, y: i32) {
+        if !self.touch_down || self.screen != Screen::Home {
+            return;
+        }
+        let (sx, sy) = self.touch_start;
+        let dx = x - sx;
+        let dy = y - sy;
+        if !self.dragging && dx.abs() > 12 && dx.abs() > dy.abs() * 3 / 2 {
+            self.dragging = true;
+        }
+        if self.dragging {
+            let mut target = self.drag_base + dx;
+            let min_scroll = -((PAGE_COUNT as i32 - 1) * PAGE_W);
+            // Rubber-band resistance at the first and last page.
+            if target > 0 {
+                target /= 3;
+            } else if target < min_scroll {
+                target = min_scroll + (target - min_scroll) / 3;
+            }
+            self.scroll_x = target;
+            unsafe {
+                self.position_pages();
+            }
+        }
+    }
+
+    pub fn pointer_up(&mut self, x: i32, y: i32) -> Option<usize> {
+        if !self.touch_down {
+            return None;
+        }
+        self.touch_down = false;
+        let (sx, sy) = self.touch_start;
+        let dx = x - sx;
+        let dy = y - sy;
+
+        if self.screen == Screen::Home && self.dragging {
+            self.dragging = false;
+            let mut target_page = self.page;
+            if self.scroll_x < -(self.page as i32) * PAGE_W - 92 && self.page + 1 < PAGE_COUNT {
+                target_page = self.page + 1;
+            } else if self.scroll_x > -(self.page as i32) * PAGE_W + 92 && self.page > 0 {
+                target_page = self.page - 1;
+            }
+            let to = -(target_page as i32) * PAGE_W;
+            self.anim = Some(ScrollAnim {
+                from: self.scroll_x,
+                to,
+                target_page,
+                start: Instant::now(),
+                duration: Duration::from_millis(190),
+            });
+            return None;
+        }
+
+        if dx.abs() > 12 || dy.abs() > 12 {
+            return None;
+        }
+        match self.screen {
+            Screen::Home => self.tap_home(x, y),
+            Screen::App(_) => {
+                self.tap_app(x, y);
+                None
+            }
+        }
+    }
+
+    fn tap_home(&mut self, x: i32, y: i32) -> Option<usize> {
+        // Dock icons are shared by both pages.
+        for (i, app) in DOCK_APPS.iter().enumerate() {
+            let (cx, cy) = dock_icon_center(i);
+            if (x - cx).abs() <= 40 && (y - cy).abs() <= 40 {
+                self.open_app(app.kind);
+                return None;
+            }
+        }
+        if self.page == 0 {
+            for (i, app) in GRID_APPS.iter().enumerate() {
+                if in_rect(x, y, grid_cell_rect(i)) {
+                    match app.kind {
+                        AppKind::Snake => return Some(GAME_SNAKE),
+                        AppKind::Birds => return Some(GAME_BIRDS),
+                        kind => self.open_app(kind),
+                    }
+                    return None;
+                }
+            }
+        } else {
+            if in_rect(x, y, CAL_WIDGET_RECT) {
+                self.open_app(AppKind::Calendar);
+                return None;
+            }
+            if in_rect(x, y, WEATHER_WIDGET_RECT) {
+                self.open_app(AppKind::Weather);
+                return None;
+            }
+            for (i, app) in TOOLS_APPS.iter().enumerate() {
+                if in_rect(x, y, tools_cell_rect(i)) {
+                    self.open_app(app.kind);
+                    return None;
+                }
+            }
+        }
+        None
+    }
+
+    fn tap_app(&mut self, x: i32, y: i32) {
+        let Screen::App(kind) = self.screen else {
+            return;
+        };
+        // Android three-button navigation bar.
+        if y >= APP_NAV_Y {
+            if x < 250 {
+                self.go_home(false);
+            } else if x < 560 {
+                self.go_home(true);
+            } else if x < 780 {
+                self.go_home(true);
+            }
+            return;
+        }
+        // App bar back arrow.
+        if x <= 74 && (28..90).contains(&y) {
+            self.go_home(false);
+            return;
+        }
+
+        let mut changed = false;
+        match kind {
+            AppKind::Calendar => {
+                if in_rect(x, y, CAL_PREV_RECT) {
+                    let (ny, nm) = prev_month(self.cal_year, self.cal_month);
+                    self.cal_year = ny;
+                    self.cal_month = nm;
+                    self.cal_selected = self.cal_selected.min(days_in_month(ny, nm));
+                    changed = true;
+                } else if in_rect(x, y, CAL_NEXT_RECT) {
+                    let (ny, nm) = next_month(self.cal_year, self.cal_month);
+                    self.cal_year = ny;
+                    self.cal_month = nm;
+                    self.cal_selected = self.cal_selected.min(days_in_month(ny, nm));
+                    changed = true;
+                } else if (CAL_GRID_Y..CAL_GRID_Y + CAL_ROWS as i32 * CAL_GRID_H).contains(&y) {
+                    let row = ((y - CAL_GRID_Y) / CAL_GRID_H) as usize;
+                    for col in 0..7 {
+                        let (cx, cw) = cal_col_bounds(col);
+                        if x >= cx && x < cx + cw {
+                            let first = weekday(self.cal_year, self.cal_month, 1) as usize;
+                            let days = days_in_month(self.cal_year, self.cal_month) as usize;
+                            let idx = row * 7 + col;
+                            if idx >= first && idx < first + days {
+                                self.cal_selected = (idx - first + 1) as u32;
+                                changed = true;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            AppKind::Calculator => {
+                for idx in 0..CALC_KEYS.len() {
+                    if in_rect(x, y, calc_key_rect(idx)) {
+                        self.calc.key(calc_key_from_idx(idx));
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            AppKind::Notes => {
+                for i in 0..3 {
+                    if in_rect(x, y, note_row_rect(i)) {
+                        self.notes_selected = i;
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            AppKind::Music => {
+                let (cx, cy) = MUSIC_PLAY_CENTER;
+                let dx = x - cx;
+                let dy = y - cy;
+                if dx * dx + dy * dy <= MUSIC_PLAY_RADIUS * MUSIC_PLAY_RADIUS {
+                    self.music_playing = !self.music_playing;
+                    changed = true;
+                }
+            }
+            AppKind::Settings => {
+                for i in 0..4 {
+                    if in_rect(x, y, settings_row_rect(i)) {
+                        self.toggles[i] = !self.toggles[i];
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            AppKind::Recorder => {
+                let (cx, cy) = RECORDER_CENTER;
+                let dx = x - cx;
+                let dy = y - cy;
+                if dx * dx + dy * dy <= RECORDER_HIT_RADIUS * RECORDER_HIT_RADIUS {
+                    self.recording = !self.recording;
+                    if self.recording {
+                        self.record_started = Some(Instant::now());
+                        self.record_elapsed = 0;
+                    } else {
+                        self.record_started = None;
+                        self.record_elapsed = 0;
+                    }
+                    changed = true;
+                }
+            }
+            _ => {}
+        }
+        if changed {
+            self.refresh_app();
+        }
+    }
+
+    /// QA/snapshot helper: jump directly to a home page or mini app.
+    pub fn debug_view(&mut self, view: &str) {
+        let kind = match view.to_ascii_lowercase().as_str() {
+            "clock" => Some(AppKind::Clock),
+            "calendar" => Some(AppKind::Calendar),
+            "weather" => Some(AppKind::Weather),
+            "calculator" => Some(AppKind::Calculator),
+            "music" => Some(AppKind::Music),
+            "settings" => Some(AppKind::Settings),
+            "files" => Some(AppKind::Files),
+            "maps" => Some(AppKind::Maps),
+            "playstore" | "play-store" => Some(AppKind::PlayStore),
+            "email" => Some(AppKind::Email),
+            "notes" => Some(AppKind::Notes),
+            "recorder" => Some(AppKind::Recorder),
+            "contacts" => Some(AppKind::Contacts),
+            "phone" => Some(AppKind::Phone),
+            "messages" => Some(AppKind::Messages),
+            "chrome" => Some(AppKind::Chrome),
+            "camera" => Some(AppKind::Camera),
+            "gallery" => Some(AppKind::Gallery),
+            "browser" => Some(AppKind::Browser),
+            "wallet" => Some(AppKind::Wallet),
+            "translate" => Some(AppKind::Translate),
+            "podcast" => Some(AppKind::Podcast),
+            "radio" => Some(AppKind::Radio),
+            "compass" => Some(AppKind::Compass),
+            "fitness" => Some(AppKind::Fitness),
+            _ => None,
+        };
+        if let Some(kind) = kind {
+            self.open_app(kind);
+        } else if view.eq_ignore_ascii_case("page1") || view.eq_ignore_ascii_case("tools") {
+            self.page = 1;
+            self.scroll_x = -PAGE_W;
+            self.anim = None;
+            unsafe {
+                self.position_pages();
+            }
+        }
+    }
+
+    /// Called from the main loop: advances the page-snap animation and the
+    /// recorder timer without rebuilding the rest of the UI.
+    pub fn tick(&mut self) {
+        if let Some(anim) = &self.anim {
+            let elapsed = anim.start.elapsed();
+            let t = (elapsed.as_secs_f32() / anim.duration.as_secs_f32()).clamp(0.0, 1.0);
+            let ease = 1.0 - (1.0 - t).powi(3);
+            let from = anim.from;
+            let to = anim.to;
+            let target = anim.target_page;
+            self.scroll_x = (from as f32 + (to - from) as f32 * ease).round() as i32;
+            if t >= 1.0 {
+                self.scroll_x = to;
+                self.page = target;
+                self.anim = None;
+            }
+            unsafe {
+                self.position_pages();
+            }
+        }
+        if self.screen == Screen::App(AppKind::Recorder) && self.recording {
+            if let Some(start) = self.record_started {
+                let secs = start.elapsed().as_secs();
+                if secs != self.record_elapsed {
+                    self.record_elapsed = secs;
+                    let text = format!("{:02}:{:02}", (secs / 60).min(99), secs % 60);
+                    unsafe {
+                        set_label_text(self.recorder_timer_label, &text);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Home page labels
+// ---------------------------------------------------------------------------
+
+unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
+    unsafe {
+        add_label(
+            page_obj,
+            "9:41",
+            &sys::lv_font_montserrat_12,
+            0xF4FAFF,
+            18,
+            6,
+            0,
+            16,
+            Align::Left,
+        );
+        if page == 0 {
+            add_label(
+                page_obj,
+                "Search apps, games & more",
+                &sys::lv_font_montserrat_14,
+                0x5F707C,
+                78,
+                43,
+                410,
+                18,
+                Align::Left,
+            );
+            let temp = add_outlined(
+                page_obj,
+                "24\u{00B0}C  Sunny",
+                &sys::lv_font_montserrat_16,
+                0xFFFFFF,
+                584,
+                34,
+                190,
+                20,
+                Align::Left,
+            );
+            let _ = temp;
+            add_outlined(
+                page_obj,
+                "Hefei, clear sky",
+                &sys::lv_font_montserrat_12,
+                0xE6F2FC,
+                584,
+                55,
+                190,
+                16,
+                Align::Left,
+            );
+            for (idx, app) in GRID_APPS.iter().enumerate() {
+                let (cell_x, _, cell_w, _) = grid_cell_rect(idx);
+                let (_, cy) = grid_icon_center(idx);
+                add_outlined(
+                    page_obj,
+                    app.name,
+                    &sys::lv_font_montserrat_12,
+                    0xFFFFFF,
+                    cell_x,
+                    cy + 32,
+                    cell_w,
+                    16,
+                    Align::Center,
+                );
+            }
+        } else {
+            add_label(
+                page_obj,
+                "Tools & widgets",
+                &sys::lv_font_montserrat_16,
+                0x2F3D48,
+                78,
+                41,
+                380,
+                20,
+                Align::Left,
+            );
+            add_outlined(
+                page_obj,
+                "Tue, Dec 29",
+                &sys::lv_font_montserrat_14,
+                0xFFFFFF,
+                600,
+                42,
+                160,
+                18,
+                Align::Center,
+            );
+
+            // Calendar agenda widget.
+            let (_, _, _, _) = CAL_WIDGET_RECT;
+            add_label(
+                page_obj,
+                "29",
+                &sys::lv_font_montserrat_48,
+                0xFFFFFF,
+                20,
+                102,
+                132,
+                56,
+                Align::Center,
+            );
+            add_label(
+                page_obj,
+                "DEC",
+                &sys::lv_font_montserrat_16,
+                0xFFC857,
+                20,
+                164,
+                132,
+                20,
+                Align::Center,
+            );
+            add_label(
+                page_obj,
+                "TUESDAY",
+                &sys::lv_font_montserrat_12,
+                0xD6E4F5,
+                20,
+                192,
+                132,
+                16,
+                Align::Center,
+            );
+            add_label(
+                page_obj,
+                "Today's agenda",
+                &sys::lv_font_montserrat_16,
+                0xFFFFFF,
+                166,
+                102,
+                150,
+                20,
+                Align::Left,
+            );
+            for (i, text) in ["09:00  Standup", "14:00  Design review", "18:30  Gym"]
+                .iter()
+                .enumerate()
+            {
+                add_label(
+                    page_obj,
+                    text,
+                    &sys::lv_font_montserrat_12,
+                    0xE4EEF8,
+                    182,
+                    141 + i as i32 * 26,
+                    138,
+                    16,
+                    Align::Left,
+                );
+            }
+
+            // Weather widget.
+            add_label(
+                page_obj,
+                "24\u{00B0}C",
+                &sys::lv_font_montserrat_40,
+                0xFFFFFF,
+                430,
+                102,
+                180,
+                48,
+                Align::Left,
+            );
+            add_label(
+                page_obj,
+                "Sunny",
+                &sys::lv_font_montserrat_16,
+                0xE8F3FF,
+                432,
+                150,
+                170,
+                20,
+                Align::Left,
+            );
+            add_label(
+                page_obj,
+                "Hefei  |  H:27\u{00B0}  L:18\u{00B0}",
+                &sys::lv_font_montserrat_12,
+                0xD6E9FB,
+                432,
+                176,
+                180,
+                16,
+                Align::Left,
+            );
+            add_label(
+                page_obj,
+                "Feels like 26\u{00B0}",
+                &sys::lv_font_montserrat_12,
+                0xB9D6EE,
+                432,
+                198,
+                180,
+                16,
+                Align::Left,
+            );
+
+            // Tools app labels.
+            for (idx, app) in TOOLS_APPS.iter().enumerate() {
+                let (cell_x, _, cell_w, _) = tools_cell_rect(idx);
+                let (_, cy) = tools_icon_center(idx);
+                add_outlined(
+                    page_obj,
+                    app.name,
+                    &sys::lv_font_montserrat_12,
+                    0xFFFFFF,
+                    cell_x,
+                    cy + 32,
+                    cell_w,
+                    16,
+                    Align::Center,
+                );
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// App labels
+// ---------------------------------------------------------------------------
+
+unsafe fn build_app_labels(
+    labels: *mut sys::lv_obj_t,
+    kind: AppKind,
+    state: &AppRenderState,
+    calc: &CalcState,
+) -> *mut sys::lv_obj_t {
+    unsafe {
+        let dark = is_dark_app(kind);
+        let fg = if dark { 0xF2F5F9 } else { 0x18242E };
+        let sub = if dark { 0x9AA0A6 } else { 0x5D6D7C };
+        let time_fg = if dark { 0xEDF1F6 } else { 0x243440 };
+
+        add_label(
+            labels,
+            "9:41",
+            &sys::lv_font_montserrat_12,
+            time_fg,
+            18,
+            6,
+            0,
+            16,
+            Align::Left,
+        );
+        add_label(
+            labels,
+            app_title(kind),
+            &sys::lv_font_montserrat_24,
+            fg,
+            74,
+            42,
+            620,
+            30,
+            Align::Left,
+        );
+
+        let mut timer_label = std::ptr::null_mut();
+        match kind {
+            AppKind::Calendar => {
+                add_label(
+                    labels,
+                    &month_title(state.cal_year, state.cal_month),
+                    &sys::lv_font_montserrat_24,
+                    fg,
+                    80,
+                    112,
+                    640,
+                    30,
+                    Align::Center,
+                );
+                for col in 0..7 {
+                    let (x, w) = cal_col_bounds(col);
+                    let c = if col == 0 || col == 6 {
+                        0xC05A4A
+                    } else {
+                        0x7B8794
+                    };
+                    add_label(
+                        labels,
+                        WEEKDAYS_SHORT[col],
+                        &sys::lv_font_montserrat_12,
+                        c,
+                        x,
+                        166,
+                        w,
+                        16,
+                        Align::Center,
+                    );
+                }
+                let first = weekday(state.cal_year, state.cal_month, 1) as usize;
+                let days = days_in_month(state.cal_year, state.cal_month) as usize;
+                for day in 1..=days {
+                    let idx = first + day - 1;
+                    let row = idx / 7;
+                    let col = idx % 7;
+                    if row >= CAL_ROWS {
+                        continue;
+                    }
+                    let (x, y, cw, _) = cal_cell_rect(row, col);
+                    let selected = day as u32 == state.cal_selected;
+                    let today = state.cal_year == 2026 && state.cal_month == 12 && day == 29;
+                    let c = if selected {
+                        0xFFFFFF
+                    } else if today {
+                        0x1A73E8
+                    } else if col == 0 || col == 6 {
+                        0x9A5A50
+                    } else {
+                        0x253441
+                    };
+                    let font = if selected || today {
+                        &sys::lv_font_montserrat_16
+                    } else {
+                        &sys::lv_font_montserrat_14
+                    };
+                    add_label(
+                        labels,
+                        &day.to_string(),
+                        font,
+                        c,
+                        x,
+                        y + 8,
+                        cw,
+                        20,
+                        Align::Center,
+                    );
+                }
+                let info = format!(
+                    "{}  |  No events today",
+                    date_label(state.cal_year, state.cal_month, state.cal_selected)
+                );
+                add_label(
+                    labels,
+                    &info,
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    24,
+                    CAL_INFO_Y,
+                    752,
+                    16,
+                    Align::Center,
+                );
+            }
+            AppKind::Calculator => {
+                let expr_color = if calc.expression.is_empty() {
+                    0x767C85
+                } else {
+                    0x9AA0A6
+                };
+                add_label(
+                    labels,
+                    &calc.expression,
+                    &sys::lv_font_montserrat_16,
+                    expr_color,
+                    40,
+                    98,
+                    720,
+                    20,
+                    Align::Right,
+                );
+                let disp_color = if calc.display == "Error" {
+                    0xFFB4AB
+                } else {
+                    0xFFFFFF
+                };
+                add_label(
+                    labels,
+                    &calc.display,
+                    &sys::lv_font_montserrat_48,
+                    disp_color,
+                    40,
+                    122,
+                    720,
+                    58,
+                    Align::Right,
+                );
+                for (idx, key) in CALC_KEYS.iter().enumerate() {
+                    let (x, y, kw, _) = calc_key_rect(idx);
+                    let (_, _, tc) = calc_key_style(idx);
+                    let small = key.len() > 2;
+                    let font = if small {
+                        &sys::lv_font_montserrat_16
+                    } else {
+                        &sys::lv_font_montserrat_20
+                    };
+                    add_label(
+                        labels,
+                        key,
+                        font,
+                        tc,
+                        x,
+                        if small { y + 10 } else { y + 8 },
+                        kw,
+                        24,
+                        Align::Center,
+                    );
+                }
+            }
+            AppKind::Clock => {
+                add_label(
+                    labels,
+                    "9:41",
+                    &sys::lv_font_montserrat_48,
+                    fg,
+                    386,
+                    136,
+                    360,
+                    56,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Tuesday, 29 December 2026",
+                    &sys::lv_font_montserrat_16,
+                    if dark { sub } else { 0x4E5E6D },
+                    388,
+                    194,
+                    360,
+                    20,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Hefei, China  |  GMT+8",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    388,
+                    220,
+                    360,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "World clock",
+                    &sys::lv_font_montserrat_14,
+                    0x18242E,
+                    384,
+                    278,
+                    220,
+                    18,
+                    Align::Left,
+                );
+                let cities = ["London", "New York", "Tokyo"];
+                let times = ["01:41", "20:41", "10:41"];
+                for i in 0..3 {
+                    let y = 306 + i as i32 * 34;
+                    add_label(
+                        labels,
+                        cities[i],
+                        &sys::lv_font_montserrat_14,
+                        0x263441,
+                        384,
+                        y,
+                        240,
+                        18,
+                        Align::Left,
+                    );
+                    add_label(
+                        labels,
+                        times[i],
+                        &sys::lv_font_montserrat_16,
+                        0x18242E,
+                        640,
+                        y - 1,
+                        110,
+                        22,
+                        Align::Right,
+                    );
+                }
+            }
+            AppKind::Weather => {
+                add_label(
+                    labels,
+                    "Hefei",
+                    &sys::lv_font_montserrat_24,
+                    0xFFFFFF,
+                    44,
+                    106,
+                    300,
+                    30,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "24\u{00B0}C",
+                    &sys::lv_font_montserrat_48,
+                    0xFFFFFF,
+                    40,
+                    136,
+                    300,
+                    56,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Sunny",
+                    &sys::lv_font_montserrat_16,
+                    0xFFFFFF,
+                    46,
+                    200,
+                    300,
+                    20,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "H:27\u{00B0}  L:18\u{00B0}  Feels like 26\u{00B0}",
+                    &sys::lv_font_montserrat_12,
+                    0xE3F1FF,
+                    46,
+                    230,
+                    380,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Hourly forecast",
+                    &sys::lv_font_montserrat_14,
+                    0x18242E,
+                    40,
+                    298,
+                    240,
+                    18,
+                    Align::Left,
+                );
+                let hours = ["Now", "13:00", "14:00", "15:00", "16:00", "17:00"];
+                let temps = [
+                    "24\u{00B0}",
+                    "25\u{00B0}",
+                    "26\u{00B0}",
+                    "27\u{00B0}",
+                    "26\u{00B0}",
+                    "24\u{00B0}",
+                ];
+                for i in 0..6 {
+                    let x = 20 + i as i32 * 760 / 6;
+                    let w = (20 + (i as i32 + 1) * 760 / 6) - x;
+                    add_label(
+                        labels,
+                        hours[i],
+                        &sys::lv_font_montserrat_12,
+                        sub,
+                        x,
+                        320,
+                        w,
+                        16,
+                        Align::Center,
+                    );
+                    add_label(
+                        labels,
+                        temps[i],
+                        &sys::lv_font_montserrat_16,
+                        0x18242E,
+                        x,
+                        340,
+                        w,
+                        22,
+                        Align::Center,
+                    );
+                }
+                let forecast = [
+                    "Wed  27\u{00B0}/18\u{00B0}",
+                    "Thu  26\u{00B0}/17\u{00B0}",
+                    "Fri  25\u{00B0}/16\u{00B0}",
+                    "Sat  23\u{00B0}/15\u{00B0}",
+                    "Sun  24\u{00B0}/16\u{00B0}",
+                ];
+                for (i, text) in forecast.iter().enumerate() {
+                    add_label(
+                        labels,
+                        text,
+                        &sys::lv_font_montserrat_14,
+                        0x263441,
+                        20 + i as i32 * 152,
+                        396,
+                        152,
+                        20,
+                        Align::Center,
+                    );
+                }
+            }
+            AppKind::Notes => {
+                let notes = [
+                    ("Welcome to EasyHMI", "Launcher guide"),
+                    ("Shopping list", "Weekend errands"),
+                    ("UI review notes", "Dec 29, 2026"),
+                ];
+                for (i, (title, preview)) in notes.iter().enumerate() {
+                    let (_, ry, _, _) = note_row_rect(i);
+                    add_label(
+                        labels,
+                        title,
+                        &sys::lv_font_montserrat_16,
+                        0x18242E,
+                        40,
+                        ry + 8,
+                        244,
+                        20,
+                        Align::Left,
+                    );
+                    add_label(
+                        labels,
+                        preview,
+                        &sys::lv_font_montserrat_12,
+                        sub,
+                        40,
+                        ry + 33,
+                        244,
+                        16,
+                        Align::Left,
+                    );
+                }
+                let (title, meta, body) = match state.notes_selected {
+                    1 => (
+                        "Shopping list",
+                        "Weekend errands  |  5 items",
+                        "Coffee beans\nFresh fruit\nUSB-C cable\nNotebook\nGreen tea",
+                    ),
+                    2 => (
+                        "UI review notes",
+                        "Dec 29, 2026  |  3 min read",
+                        "Calendar and Calculator are now interactive.\nCalculator supports + - * / and percent.\nSwipe left on the home screen to open widgets.\nTap any app icon to open it.",
+                    ),
+                    _ => (
+                        "Welcome to EasyHMI",
+                        "Launcher guide  |  2 min read",
+                        "This desktop runs fully on RK3506 with LVGL 9.6 and a software renderer.\n\nSwipe left or right on the home screen to switch pages.\n\nTap any icon to open a simulated Android app. Calendar and Calculator are fully interactive.",
+                    ),
+                };
+                add_label(
+                    labels,
+                    title,
+                    &sys::lv_font_montserrat_24,
+                    0x18242E,
+                    338,
+                    114,
+                    420,
+                    30,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    meta,
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    338,
+                    150,
+                    420,
+                    16,
+                    Align::Left,
+                );
+                let body_label = add_label(
+                    labels,
+                    body,
+                    &sys::lv_font_montserrat_14,
+                    0x34414D,
+                    338,
+                    186,
+                    420,
+                    216,
+                    Align::Left,
+                );
+                sys::lv_obj_set_style_text_line_space(body_label, 8, 0);
+            }
+            AppKind::Music => {
+                add_label(
+                    labels,
+                    "NOW PLAYING",
+                    &sys::lv_font_montserrat_12,
+                    0xD81B60,
+                    280,
+                    112,
+                    280,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Neon Skyline",
+                    &sys::lv_font_montserrat_28,
+                    fg,
+                    280,
+                    134,
+                    460,
+                    34,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "EasyHMI Synthwave",
+                    &sys::lv_font_montserrat_16,
+                    sub,
+                    280,
+                    176,
+                    460,
+                    20,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "1:24",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    280,
+                    238,
+                    80,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "3:18",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    660,
+                    238,
+                    80,
+                    16,
+                    Align::Right,
+                );
+                add_label(
+                    labels,
+                    "UP NEXT",
+                    &sys::lv_font_montserrat_12,
+                    0xD81B60,
+                    300,
+                    378,
+                    200,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Midnight Drive  |  3:42",
+                    &sys::lv_font_montserrat_14,
+                    0x263441,
+                    300,
+                    396,
+                    420,
+                    18,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    if state.music_playing {
+                        "PLAYING"
+                    } else {
+                        "PAUSED"
+                    },
+                    &sys::lv_font_montserrat_12,
+                    0xD81B60,
+                    510,
+                    380,
+                    200,
+                    16,
+                    Align::Right,
+                );
+            }
+            AppKind::Settings => {
+                add_label(
+                    labels,
+                    "RK3506G  |  EasyHMI",
+                    &sys::lv_font_montserrat_20,
+                    fg,
+                    104,
+                    108,
+                    620,
+                    24,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Android-style launcher 1.0  |  800x480 DRM/evdev",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    104,
+                    138,
+                    640,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Buildroot 2024.02  |  Linux 6.1.118  |  LVGL 9.6.1",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    104,
+                    160,
+                    640,
+                    16,
+                    Align::Left,
+                );
+                let rows = ["Wi-Fi", "Bluetooth", "Auto-rotate", "Location"];
+                for (i, name) in rows.iter().enumerate() {
+                    let (_, ry, _, _) = settings_row_rect(i);
+                    let on = state.toggles[i];
+                    add_label(
+                        labels,
+                        name,
+                        &sys::lv_font_montserrat_16,
+                        fg,
+                        40,
+                        ry + 13,
+                        280,
+                        20,
+                        Align::Left,
+                    );
+                    add_label(
+                        labels,
+                        if on { "On" } else { "Off" },
+                        &sys::lv_font_montserrat_14,
+                        if on { 0x1A73E8 } else { 0x7C8A98 },
+                        596,
+                        ry + 14,
+                        64,
+                        18,
+                        Align::Right,
+                    );
+                }
+            }
+            AppKind::Recorder => {
+                add_label(
+                    labels,
+                    if state.recording {
+                        "Recording"
+                    } else {
+                        "Ready to record"
+                    },
+                    &sys::lv_font_montserrat_20,
+                    if state.recording { 0xB3261E } else { 0x40505F },
+                    100,
+                    104,
+                    600,
+                    24,
+                    Align::Center,
+                );
+                let time_text = format!(
+                    "{:02}:{:02}",
+                    (state.recording_secs / 60).min(99),
+                    state.recording_secs % 60
+                );
+                timer_label = add_label(
+                    labels,
+                    &time_text,
+                    &sys::lv_font_montserrat_48,
+                    fg,
+                    100,
+                    134,
+                    600,
+                    56,
+                    Align::Center,
+                );
+                add_label(
+                    labels,
+                    "Tap the button to start or stop",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    100,
+                    360,
+                    600,
+                    16,
+                    Align::Center,
+                );
+                add_label(
+                    labels,
+                    "Simulated capture  |  saved to /root/recordings",
+                    &sys::lv_font_montserrat_12,
+                    0x8794A2,
+                    100,
+                    382,
+                    600,
+                    16,
+                    Align::Center,
+                );
+            }
+            AppKind::Files => {
+                add_label(
+                    labels,
+                    "Internal storage",
+                    &sys::lv_font_montserrat_14,
+                    0x18242E,
+                    40,
+                    106,
+                    300,
+                    18,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "34.6 MB used of 97 MB",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    400,
+                    108,
+                    360,
+                    16,
+                    Align::Right,
+                );
+                add_label(
+                    labels,
+                    "Free 62.4 MB  |  64% available",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    40,
+                    146,
+                    360,
+                    16,
+                    Align::Left,
+                );
+                let names = ["Documents", "Downloads", "Pictures", "Music", "recordings"];
+                let metas = [
+                    "12 items  |  4.2 MB",
+                    "8 items  |  18.7 MB",
+                    "24 items  |  9.1 MB",
+                    "15 items  |  2.6 MB",
+                    "0 items  |  0 B",
+                ];
+                for i in 0..5 {
+                    let y = 190 + i as i32 * 46;
+                    add_label(
+                        labels,
+                        names[i],
+                        &sys::lv_font_montserrat_16,
+                        0x18242E,
+                        82,
+                        y + 8,
+                        300,
+                        20,
+                        Align::Left,
+                    );
+                    add_label(
+                        labels,
+                        metas[i],
+                        &sys::lv_font_montserrat_12,
+                        sub,
+                        480,
+                        y + 11,
+                        280,
+                        16,
+                        Align::Right,
+                    );
+                }
+            }
+            AppKind::Maps => {
+                add_label(
+                    labels,
+                    "Hefei, Anhui",
+                    &sys::lv_font_montserrat_14,
+                    0x263441,
+                    40,
+                    110,
+                    250,
+                    18,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Hefei University of Technology",
+                    &sys::lv_font_montserrat_20,
+                    0x18242E,
+                    40,
+                    364,
+                    600,
+                    24,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "193 Xiyou Road, Hefei  |  12 min drive",
+                    &sys::lv_font_montserrat_12,
+                    sub,
+                    40,
+                    396,
+                    600,
+                    16,
+                    Align::Left,
+                );
+                add_label(
+                    labels,
+                    "Route",
+                    &sys::lv_font_montserrat_14,
+                    0xFFFFFF,
+                    660,
+                    379,
+                    96,
+                    18,
+                    Align::Center,
+                );
+            }
+            _ => {
+                let (title, subtitle, desc, accent) = generic_app_text(kind);
+                add_label(
+                    labels,
+                    title,
+                    &sys::lv_font_montserrat_28,
+                    fg,
+                    100,
+                    266,
+                    600,
+                    34,
+                    Align::Center,
+                );
+                add_label(
+                    labels,
+                    subtitle,
+                    &sys::lv_font_montserrat_16,
+                    sub,
+                    100,
+                    304,
+                    600,
+                    20,
+                    Align::Center,
+                );
+                let desc_label = add_label(
+                    labels,
+                    desc,
+                    &sys::lv_font_montserrat_14,
+                    0x4E5E6D,
+                    100,
+                    330,
+                    600,
+                    48,
+                    Align::Center,
+                );
+                sys::lv_obj_set_style_text_line_space(desc_label, 4, 0);
+                add_label(
+                    labels,
+                    "SIMULATED SYSTEM APP",
+                    &sys::lv_font_montserrat_12,
+                    accent,
+                    280,
+                    393,
+                    240,
+                    16,
+                    Align::Center,
+                );
+            }
+        }
+        timer_label
     }
 }

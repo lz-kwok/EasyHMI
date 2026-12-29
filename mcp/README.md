@@ -58,7 +58,7 @@ OpenCode 中可用 `opencode mcp list` 查看状态（应显示 `✓ easyhmi con
 | `generate_ui` | 根据 id/title/brief 生成 `scenes/<id>.json` 场景模板并自动校验 |
 | `build_ui` | 构建 `neon-snake` / `angry-birds` / `easyhmi-launcher`（RK3506 ARMv7 release 自动 strip）或 host core |
 | `run_simulator` | 运行 `snake-core` / `angry-core` 主机确定性测试/仿真，返回 passed/failed 统计 |
-| `capture_screenshot` | 通过 ADB 在 RK3506 上运行 LVGL 快照模式，输出 800x480 PNG 到 `generated/screenshots/`，默认恢复启动器面板 |
+| `capture_screenshot` | 通过 ADB 在 RK3506 上运行 LVGL 快照模式，输出 800x480 PNG 到 `generated/screenshots/`，默认恢复启动器面板；启动器支持 `view`（`page1`、`calendar`、`calculator`、`notes` 等）与 `qa_taps`（如 `tap,113,355;swipe,700,220,100,220`）在快照前跳转/回放交互 |
 | `run_ui_test` | 运行验证套件：`core`（两个 core 单测）、`hardware`（ADB/DRM/触摸/进程/日志检查）、`all` |
 | `deploy_device` | 调用构建/部署脚本，推送并启动指定应用到 RK3506，验证进程/日志/内存 |
 
