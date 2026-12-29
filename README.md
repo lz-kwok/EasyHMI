@@ -214,6 +214,7 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
   - MJPEG 720P30 9.8Mbps：240/240 帧，0 丢帧，avg 29.99fps
   - H.264 High 720P30 4Mbps：240/240 帧，0 丢帧，avg 29.83fps（CPU 142.2% 单核，RSS 24–27MB，余量较小）
   - 720P60：仅约 42fps 吞吐，实时播放大量丢帧，不支持；1080P：RGA 失败且内存风险高，不支持
+- 真实视频转码验证：`qiaohuanxin-2137766029053010377-01.mp4`（1920×1080 High + AAC，75.08s）→ `qiaohuanxin_720p30.mp4`（1280×720 Constrained Baseline 1.55Mbps，无音轨，14.5MB）放于 TF `/mnt/sdcard/video/`；异步 Page Flip 优化后从桌面 Video 图标完整播放 2252/2252 帧、0 丢帧、avg 29.98fps，EOF 后返回第 2 页。原测试片源移至 `/mnt/sdcard/video/test/`
 - 音频：当前内核/设备树无声卡（`/proc/asound/cards` = `no soundcards`），本次仅实现视频；音频需先补齐 codec 驱动与 ALSA
 - 构建/部署：`scripts/build-ffmpeg-arm.sh` → `scripts/build-video-player.sh` → `scripts/deploy-video-player.sh`；`scripts/gen-video-test-assets.sh --push` 生成并推送测试片源；`scripts/deploy-easyhmi-panel.sh` 一并部署播放器
 - 详细记录：`docs/video-playback.md`；原始数据：`docs/perf/rk3506-video-perf.json`

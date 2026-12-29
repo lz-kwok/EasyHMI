@@ -24,7 +24,7 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
   → 最小静态 FFmpeg 6.1.2（仅 H.264 / MJPEG 软解，mov/matroska/avi/mjpeg/h264 解复用）
   → YUV420P 帧打包到 CMA dma-buf（/dev/dma_heap/linux,cma，RGA 需要物理连续内存）
   → RGA im2d：YUV420P → BGRA8888，1280×720 → 800×450 等比缩放，上下 15px 黑边
-  → DRM/KMS dumb buffer 双缓冲 + Page Flip（73Hz 垂直同步）
+  → DRM/KMS dumb buffer 双缓冲 + 异步 Page Flip（上一帧翻页等待与下一帧解码重叠，73Hz 垂直同步）
 ```
 
 - 独立应用：`/usr/bin/easyhmi-video`，源码 `native/video-player/main.c`。
@@ -81,6 +81,19 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
 
 - RGA 单帧转换+缩放仅约 **1.7–2.0ms**（720P→800×450），约占 30fps 帧预算（33ms）的 5%–6%，不是瓶颈；瓶颈在 H.264 软解。
 - DRM Page Flip 平均约 7ms，受 73.09Hz 屏幕垂直同步节拍限制，30fps 播放无压力。
+
+### 4.2 异步 Page Flip 优化与真实视频验证
+
+- 问题发现：用第一版同步 Page Flip 播放器（每帧解码后阻塞等待约 7–8ms 垂直同步）播放真实转码视频（1280×720 Main 1.86Mbps，75.07s）时：`decoded=2252 displayed=1639 dropped=613 avg_fps=21.79`，无法流畅播放。
+- 播放器优化：将 `drmModePageFlip` 改为异步提交，在下一帧完成解码/打包后再等待上一帧翻页完成（`drm_wait_pending`），把 vblank 等待与解码重叠；同时把真实视频转码为解码更轻量的 **H.264 Constrained Baseline**（无 B 帧、refs 2）。
+- 真实片源转换：
+  - 输入：`qiaohuanxin-2137766029053010377-01.mp4`，1920×1080@30fps High 2.15Mbps + AAC 128kbps，时长 75.08s，21.5MB
+  - 输出：TF 卡 `/mnt/sdcard/video/qiaohuanxin_720p30.mp4`，1280×720@30fps **H.264 Constrained Baseline**，1.55Mbps，yuv420p，无音轨（板端无声卡），时长 75.07s，14.5MB
+  - 原 4 个测试片源已移至 `/mnt/sdcard/video/test/` 子目录；`/mnt/sdcard/video` 顶层仅保留该视频，Video 应用自动发现并播放
+- 优化后实测：
+  - `--no-sync --frames 300`（2 线程）：**38.47 fps**（异步翻页前同片源 Main 1.86M 为 25.89fps，Baseline 1.55M 同步翻页版本约 31–32fps）
+  - 同步播放 600 帧（2 线程）：600/600 帧，**0 丢帧**，avg 29.92fps
+  - 桌面 Video 图标启动完整播放 75.07s：**decoded=2252 displayed=2252 dropped=0 elapsed=75125ms avg_fps=29.98**；`rga_avg=1.71ms rga_max=1.94ms`；`flip_wait_avg=0.03ms flip_wait_max=0.06ms`（vblank 等待已被解码重叠掩盖）；EOF 后播放器退出并输出 `EASYHMI LAUNCHER restored page 1`，返回桌面第 2 页。
 
 ## 5. 播放时 CPU / 内存 / 温度负荷（板端 `/proc` 采样，200ms 间隔）
 

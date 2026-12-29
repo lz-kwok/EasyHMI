@@ -68,6 +68,7 @@ typedef struct {
     int max_frames;
     const char *dump_path;
     int dumped;
+    int flip_pending;
 } player_t;
 
 typedef struct {
@@ -262,20 +263,36 @@ static int drm_wait_flip(int fd)
     return 0;
 }
 
-static int drm_present(player_t *p, int index)
+static int drm_present_async(player_t *p, int index)
 {
     if (drmModePageFlip(p->drm_fd, (uint32_t)p->crtc_id, p->bufs[index].fb_id,
                         DRM_MODE_PAGE_FLIP_EVENT, NULL) != 0) {
         fprintf(stderr, "drmModePageFlip failed: %s\n", strerror(errno));
         return -1;
     }
-    return drm_wait_flip(p->drm_fd);
+    p->flip_pending = 1;
+    return 0;
+}
+
+/// Wait for the previous page flip. Called just before RGA writes into the
+/// buffer that was the front buffer, so vblank waiting overlaps with decoding
+/// the next frame.
+static int drm_wait_pending(player_t *p)
+{
+    if (!p->flip_pending)
+        return 0;
+    if (drm_wait_flip(p->drm_fd) != 0)
+        return -1;
+    p->flip_pending = 0;
+    return 0;
 }
 
 static void drm_teardown(player_t *p)
 {
     if (p->drm_fd < 0)
         return;
+    if (p->flip_pending)
+        (void)drm_wait_pending(p);
     if (p->old_crtc && p->old_crtc->buffer_id && p->old_crtc->mode_valid) {
         uint32_t conn_id = p->connector_id;
         if (drmModeSetCrtc(p->drm_fd, p->old_crtc->crtc_id,
@@ -659,6 +676,17 @@ static int display_frame(decode_ctx_t *d, player_t *p, AVFrame *frame,
     dma_buf_sync(d->rga.src_fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE);
     yuv420p_pack(frame, d->yuv_buf, sw, sh);
     dma_buf_sync(d->rga.src_fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_WRITE);
+
+    // Wait for the previous flip now that the next frame is decoded; any
+    // remaining vblank wait is overlapped with decode/pack work.
+    double tw0 = now_sec();
+    if (drm_wait_pending(p) != 0)
+        return -1;
+    double tw = now_sec() - tw0;
+    st->flip_total_s += tw;
+    if (tw > st->flip_max_s)
+        st->flip_max_s = tw;
+
     double t0 = now_sec();
     int full_range = frame->format == AV_PIX_FMT_YUVJ420P || frame->color_range == AVCOL_RANGE_JPEG;
     int bt709 = frame->colorspace == AVCOL_SPC_BT709;
@@ -678,13 +706,8 @@ static int display_frame(decode_ctx_t *d, player_t *p, AVFrame *frame,
         p->dumped = 1;
     }
 
-    double tf0 = now_sec();
-    if (drm_present(p, d->next_buf) != 0)
+    if (drm_present_async(p, d->next_buf) != 0)
         return -1;
-    double tf = now_sec() - tf0;
-    st->flip_total_s += tf;
-    if (tf > st->flip_max_s)
-        st->flip_max_s = tf;
     d->next_buf ^= 1;
     st->frames_displayed++;
     return 0;
@@ -745,6 +768,8 @@ static int decode_loop(decode_ctx_t *d, player_t *p, play_stats_t *st,
         if (d->stop || eof)
             break;
     }
+    if (drm_wait_pending(p) != 0)
+        return -1;
     return 0;
 }
 

@@ -16,7 +16,7 @@
     "decoder": "FFmpeg 6.1.2 static minimal build: decoders h264+mjpeg, demuxers mov/matroska/avi/mjpeg/h264/rawvideo, no audio",
     "source_buffer": "CMA dma-buf via /dev/dma_heap/linux,cma (RGA NONE_MMU requires physically contiguous memory)",
     "convert_scale": "RGA im2d YCbCr_420_P -> BGRA_8888, 1280x720 -> 800x450 letterboxed (y=15)",
-    "output": "DRM dumb buffer double buffering + page flip",
+    "output": "DRM dumb buffer double buffering + async page flip (wait previous flip overlaps next decode)",
     "launcher_entry": "Android-style home page 2 'Video' icon; launcher releases DRM, runs easyhmi-video, restores page 2 after EOF"
   },
   "sync_playback_threads2": [
@@ -239,6 +239,39 @@
     "No ALSA sound card exists in the current kernel/rootfs, so playback verification is video-only.",
     "All 720P30 test clips passed sync playback with 0 dropped frames using default threads=2.",
     "Recommended: H.264 Baseline/Main <=2.5Mbps or MJPEG 720P30; High 4Mbps works but has small CPU headroom; 720P60 and 1080P are not supported.",
-    "After the 1080P no-sync stress caused ADB/USB disconnect, the board was power-cycled, the final guard build was deployed, and both the 1080P rejection and two 720P30 end-to-end runs were re-verified."
-  ]
+    "After the 1080P no-sync stress caused ADB/USB disconnect, the board was power-cycled, the final guard build was deployed, and both the 1080P rejection and two 720P30 end-to-end runs were re-verified.",
+    "Async DRM page flip is now the default; flip_avg_ms in new logs is the additional wait after decode/pack overlap."
+  ],
+  "user_video_conversion": {
+    "source": "qiaohuanxin-2137766029053010377-01.mp4 (1920x1080@30 High 2.15Mbps + AAC 128kbps, 75.08s, 21.5MB)",
+    "output": "/mnt/sdcard/video/qiaohuanxin_720p30.mp4 (1280x720@30 Constrained Baseline 1.55Mbps, yuv420p, no audio, 75.07s, 14.5MB)",
+    "first_attempt_sync_flip_main_1860k": {
+      "decoded": 2252,
+      "displayed": 1639,
+      "dropped": 613,
+      "elapsed_ms": 75203.1,
+      "avg_fps": 21.79
+    },
+    "optimization": "async page flip (overlap vblank wait with next frame decode) + transcode to Constrained Baseline",
+    "after_nosync_300f_threads2_fps": 38.47,
+    "after_sync_600f_threads2": {
+      "decoded": 600,
+      "displayed": 600,
+      "dropped": 0,
+      "avg_fps": 29.92
+    },
+    "after_full_playback_via_launcher_video_icon": {
+      "decoded": 2252,
+      "displayed": 2252,
+      "dropped": 0,
+      "elapsed_ms": 75125.1,
+      "avg_fps": 29.98,
+      "rga_avg_ms": 1.71,
+      "rga_max_ms": 1.94,
+      "flip_wait_avg_ms": 0.03,
+      "flip_wait_max_ms": 0.06,
+      "launcher_result": "EASYHMI LAUNCHER restored page 1"
+    },
+    "test_assets": "old test clips moved to /mnt/sdcard/video/test/; top-level /mnt/sdcard/video contains only qiaohuanxin_720p30.mp4"
+  }
 }
