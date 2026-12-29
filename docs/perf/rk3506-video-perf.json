@@ -225,14 +225,20 @@
     }
   },
   "end_to_end": {
-    "launcher_log": [
-      "Launching VIDEO PLAYER (/usr/bin/easyhmi-video) from page 1",
-      "PLAYER_SUMMARY: ... h264 1280x720 ... decoded=240 displayed=240 dropped=0 elapsed_ms=8003.4 avg_fps=29.99 ...",
-      "VIDEO PLAYER exited: Some(0)",
-      "EASYHMI LAUNCHER restored page 1"
+    "flow": "desktop page2 Video icon -> launcher video file list (filenames + relative path + size, 5 per page, pagination if >5) -> tap file -> launcher releases DRM and runs /usr/bin/easyhmi-video <path> -> EOF -> launcher rescans and returns to video list; back returns to desktop page2",
+    "list_files": [
+      "video/qiaohuanxin_720p30.mp4 | 13.9 MB",
+      "video/test/h264_baseline_720p30.mp4 | 1.5 MB",
+      "video/test/h264_high_4m_720p30.mp4 | 3.8 MB",
+      "video/test/h264_main_720p30.mp4 | 2.4 MB",
+      "video/test/mjpeg_720p30.avi | 9.3 MB"
     ],
-    "repeat_playback_verified": true,
-    "auto_discovered_file": "/mnt/sdcard/video/h264_baseline_720p30.mp4"
+    "user_clip_playback": "VIDEO_LIST: selected /mnt/sdcard/video/qiaohuanxin_720p30.mp4 -> decoded=2252 displayed=2252 dropped=0 elapsed_ms=75111.5 avg_fps=29.98 -> restored video list",
+    "test_clip_playbacks": [
+      "test/h264_baseline_720p30.mp4: decoded=240 displayed=240 dropped=0 elapsed_ms=8016.6 avg_fps=29.94 -> restored video list",
+      "test/h264_high_4m_720p30.mp4: decoded=240 displayed=240 dropped=0 elapsed_ms=8044.2 avg_fps=29.84 -> restored video list"
+    ],
+    "back_to_desktop_and_reopen_verified": true
   },
   "safety_guard": "Player rejects any video larger than 1280x720 before allocating decode/DRM/RGA resources. Verified after power cycle with final build: 1080P file rejected with RC=1 and no DRM setup; 720P30 desktop->Video->EOF->page2 flow re-verified twice with 0 dropped frames (240/240).",
   "notes": [
@@ -240,7 +246,8 @@
     "All 720P30 test clips passed sync playback with 0 dropped frames using default threads=2.",
     "Recommended: H.264 Baseline/Main <=2.5Mbps or MJPEG 720P30; High 4Mbps works but has small CPU headroom; 720P60 and 1080P are not supported.",
     "After the 1080P no-sync stress caused ADB/USB disconnect, the board was power-cycled, the final guard build was deployed, and both the 1080P rejection and two 720P30 end-to-end runs were re-verified.",
-    "Async DRM page flip is now the default; flip_avg_ms in new logs is the additional wait after decode/pack overlap."
+    "Async DRM page flip is now the default; flip_avg_ms in new logs is the additional wait after decode/pack overlap.",
+    "Launcher Video icon now opens a scrollable-by-page file list (name/path/size); the player is launched with the selected file path."
   ],
   "user_video_conversion": {
     "source": "qiaohuanxin-2137766029053010377-01.mp4 (1920x1080@30 High 2.15Mbps + AAC 128kbps, 75.08s, 21.5MB)",
@@ -270,7 +277,8 @@
       "rga_max_ms": 1.94,
       "flip_wait_avg_ms": 0.03,
       "flip_wait_max_ms": 0.06,
-      "launcher_result": "EASYHMI LAUNCHER restored page 1"
+      "launcher_result": "EASYHMI LAUNCHER restored page 1",
+      "note": "launched from video list row 1; returns to video list after EOF"
     },
     "test_assets": "old test clips moved to /mnt/sdcard/video/test/; top-level /mnt/sdcard/video contains only qiaohuanxin_720p30.mp4"
   }

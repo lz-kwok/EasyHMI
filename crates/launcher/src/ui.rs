@@ -12,15 +12,18 @@ use crate::render::{
     APP_NAV_Y, AppKind, AppRenderState, CAL_GRID_H, CAL_GRID_Y, CAL_INFO_Y, CAL_NEXT_RECT,
     CAL_PREV_RECT, CAL_ROWS, CAL_WIDGET_RECT, CALC_KEYS, DOCK_APPS, GRID_APPS, MUSIC_PLAY_CENTER,
     MUSIC_PLAY_RADIUS, RECORDER_CENTER, RECORDER_HIT_RADIUS, SCREEN_H, SCREEN_W, TOOLS_APPS,
-    WEATHER_WIDGET_RECT, app_title, cal_cell_rect, cal_col_bounds, calc_key_rect, calc_key_style,
-    dock_icon_center, generic_app_text, grid_cell_rect, grid_icon_center, is_dark_app,
-    note_row_rect, render_app, render_home_page, settings_row_rect, tools_cell_rect,
-    tools_icon_center,
+    VIDEO_LIST_NEXT_RECT, VIDEO_LIST_PER_PAGE, VIDEO_LIST_PREV_RECT, WEATHER_WIDGET_RECT,
+    app_title, cal_cell_rect, cal_col_bounds, calc_key_rect, calc_key_style, dock_icon_center,
+    generic_app_text, grid_cell_rect, grid_icon_center, is_dark_app, note_row_rect, render_app,
+    render_home_page, render_video_list, settings_row_rect, tools_cell_rect, tools_icon_center,
+    video_list_row_rect,
 };
 use core::ffi::c_void;
 use rs_lvgl::sys;
 use std::cell::RefCell;
 use std::ffi::CString;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const PAGE_W: i32 = SCREEN_W;
@@ -28,6 +31,112 @@ const PAGE_COUNT: usize = 2;
 const GAME_SNAKE: usize = 0;
 const GAME_BIRDS: usize = 1;
 const GAME_VIDEO: usize = 2;
+
+const VIDEO_ROOT: &str = "/mnt/sdcard";
+const VIDEO_DIR: &str = "/mnt/sdcard/video";
+
+#[derive(Clone, Debug)]
+pub struct LaunchAction {
+    pub index: usize,
+    pub arg: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+struct VideoFile {
+    name: String,
+    rel: String,
+    path: PathBuf,
+    size: u64,
+}
+
+fn is_video_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [
+        ".mp4", ".m4v", ".mov", ".mkv", ".avi", ".mjpeg", ".mjpg", ".h264",
+    ]
+    .iter()
+    .any(|ext| lower.ends_with(ext))
+}
+
+fn scan_dir(dir: &Path, depth: usize, out: &mut Vec<VideoFile>) {
+    if depth > 4 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for ent in entries.flatten() {
+        let path = ent.path();
+        let Ok(ft) = ent.file_type() else {
+            continue;
+        };
+        let fname = ent.file_name().to_string_lossy().to_string();
+        if ft.is_dir() {
+            if fname.starts_with('.') || fname.eq_ignore_ascii_case("System Volume Information") {
+                continue;
+            }
+            scan_dir(&path, depth + 1, out);
+        } else if ft.is_file() && is_video_file(&fname) {
+            let size = ent.metadata().map(|m| m.len()).unwrap_or(0);
+            let rel = path
+                .strip_prefix(VIDEO_ROOT)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push(VideoFile {
+                name: fname,
+                rel,
+                path,
+                size,
+            });
+        }
+    }
+}
+
+/// Scan /mnt/sdcard/video recursively plus video files at the card root.
+fn scan_videos() -> Vec<VideoFile> {
+    let mut out = Vec::new();
+    let vdir = Path::new(VIDEO_DIR);
+    if vdir.is_dir() {
+        scan_dir(vdir, 0, &mut out);
+    }
+    if let Ok(entries) = fs::read_dir(VIDEO_ROOT) {
+        for ent in entries.flatten() {
+            let path = ent.path();
+            let Ok(ft) = ent.file_type() else {
+                continue;
+            };
+            let fname = ent.file_name().to_string_lossy().to_string();
+            if ft.is_file() && is_video_file(&fname) {
+                if out.iter().any(|f| f.path == path) {
+                    continue;
+                }
+                let size = ent.metadata().map(|m| m.len()).unwrap_or(0);
+                let rel = path
+                    .strip_prefix(VIDEO_ROOT)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .to_string();
+                out.push(VideoFile {
+                    name: fname,
+                    rel,
+                    path,
+                    size,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.rel.to_lowercase().cmp(&b.rel.to_lowercase()));
+    out
+}
+
+fn format_size(bytes: u64) -> String {
+    if bytes >= 1024 * 1024 {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+    } else {
+        format!("{} KB", (bytes + 1023) / 1024)
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub enum UiEvent {
@@ -179,6 +288,7 @@ unsafe fn make_layer(
 enum Screen {
     Home,
     App(AppKind),
+    VideoList,
 }
 
 struct ScrollAnim {
@@ -245,6 +355,8 @@ pub struct Ui {
     record_started: Option<Instant>,
     record_elapsed: u64,
     recorder_timer_label: *mut sys::lv_obj_t,
+    video_files: Vec<VideoFile>,
+    video_page: usize,
     // Touch state.
     touch_down: bool,
     touch_start: (i32, i32),
@@ -344,6 +456,8 @@ impl Ui {
                 record_started: None,
                 record_elapsed: 0,
                 recorder_timer_label: std::ptr::null_mut(),
+                video_files: Vec::new(),
+                video_page: 0,
                 touch_down: false,
                 touch_start: (0, 0),
                 drag_base: 0,
@@ -413,6 +527,42 @@ impl Ui {
         }
     }
 
+    pub fn open_video_list(&mut self) {
+        self.finish_anim();
+        self.return_page = self.page;
+        self.screen = Screen::VideoList;
+        self.video_files = scan_videos();
+        self.video_page = 0;
+        unsafe {
+            sys::lv_obj_set_hidden(self.home_strip, true);
+            sys::lv_obj_set_hidden(self.app_root, false);
+        }
+        self.refresh_video_list();
+    }
+
+    pub fn in_video_list(&self) -> bool {
+        self.screen == Screen::VideoList
+    }
+
+    fn refresh_video_list(&mut self) {
+        let total = self.video_files.len();
+        let pages = if total == 0 {
+            1
+        } else {
+            (total + VIDEO_LIST_PER_PAGE - 1) / VIDEO_LIST_PER_PAGE
+        };
+        if self.video_page >= pages {
+            self.video_page = pages - 1;
+        }
+        let page = self.video_page;
+        unsafe {
+            sys::lv_obj_clean(self.app_labels);
+            render_video_list(&mut self.app_buf, total, page);
+            sys::lv_obj_invalidate(self.app_canvas);
+            build_video_list_labels(self.app_labels, &self.video_files, page);
+        }
+    }
+
     fn refresh_app(&mut self) {
         let Screen::App(kind) = self.screen else {
             return;
@@ -469,7 +619,7 @@ impl Ui {
         }
     }
 
-    pub fn pointer_up(&mut self, x: i32, y: i32) -> Option<usize> {
+    pub fn pointer_up(&mut self, x: i32, y: i32) -> Option<LaunchAction> {
         if !self.touch_down {
             return None;
         }
@@ -506,10 +656,11 @@ impl Ui {
                 self.tap_app(x, y);
                 None
             }
+            Screen::VideoList => self.tap_video_list(x, y),
         }
     }
 
-    fn tap_home(&mut self, x: i32, y: i32) -> Option<usize> {
+    fn tap_home(&mut self, x: i32, y: i32) -> Option<LaunchAction> {
         // Dock icons are shared by both pages.
         for (i, app) in DOCK_APPS.iter().enumerate() {
             let (cx, cy) = dock_icon_center(i);
@@ -522,8 +673,18 @@ impl Ui {
             for (i, app) in GRID_APPS.iter().enumerate() {
                 if in_rect(x, y, grid_cell_rect(i)) {
                     match app.kind {
-                        AppKind::Snake => return Some(GAME_SNAKE),
-                        AppKind::Birds => return Some(GAME_BIRDS),
+                        AppKind::Snake => {
+                            return Some(LaunchAction {
+                                index: GAME_SNAKE,
+                                arg: None,
+                            });
+                        }
+                        AppKind::Birds => {
+                            return Some(LaunchAction {
+                                index: GAME_BIRDS,
+                                arg: None,
+                            });
+                        }
                         kind => self.open_app(kind),
                     }
                     return None;
@@ -541,11 +702,55 @@ impl Ui {
             for (i, app) in TOOLS_APPS.iter().enumerate() {
                 if in_rect(x, y, tools_cell_rect(i)) {
                     match app.kind {
-                        AppKind::Video => return Some(GAME_VIDEO),
+                        AppKind::Video => {
+                            self.open_video_list();
+                            return None;
+                        }
                         kind => self.open_app(kind),
                     }
                     return None;
                 }
+            }
+        }
+        None
+    }
+
+    fn tap_video_list(&mut self, x: i32, y: i32) -> Option<LaunchAction> {
+        if y >= APP_NAV_Y {
+            if x < 250 {
+                self.go_home(false);
+            } else {
+                self.go_home(true);
+            }
+            return None;
+        }
+        if x <= 74 && (28..90).contains(&y) {
+            self.go_home(false);
+            return None;
+        }
+        let total = self.video_files.len();
+        let start = self.video_page * VIDEO_LIST_PER_PAGE;
+        let count = total.saturating_sub(start).min(VIDEO_LIST_PER_PAGE);
+        for slot in 0..count {
+            if in_rect(x, y, video_list_row_rect(slot)) {
+                let file = &self.video_files[start + slot];
+                let path = file.path.to_string_lossy().to_string();
+                println!("VIDEO_LIST: selected {}", path);
+                return Some(LaunchAction {
+                    index: GAME_VIDEO,
+                    arg: Some(path),
+                });
+            }
+        }
+        if total > VIDEO_LIST_PER_PAGE {
+            if in_rect(x, y, VIDEO_LIST_PREV_RECT) && self.video_page > 0 {
+                self.video_page -= 1;
+                self.refresh_video_list();
+            } else if in_rect(x, y, VIDEO_LIST_NEXT_RECT)
+                && (self.video_page + 1) * VIDEO_LIST_PER_PAGE < total
+            {
+                self.video_page += 1;
+                self.refresh_video_list();
             }
         }
         None
@@ -682,7 +887,12 @@ impl Ui {
 
     /// QA/snapshot helper: jump directly to a home page or mini app.
     pub fn debug_view(&mut self, view: &str) {
-        let kind = match view.to_ascii_lowercase().as_str() {
+        let lower = view.to_ascii_lowercase();
+        if lower == "video" || lower == "videolist" || lower == "video-list" {
+            self.open_video_list();
+            return;
+        }
+        let kind = match lower.as_str() {
             "clock" => Some(AppKind::Clock),
             "calendar" => Some(AppKind::Calendar),
             "weather" => Some(AppKind::Weather),
@@ -704,7 +914,6 @@ impl Ui {
             "browser" => Some(AppKind::Browser),
             "wallet" => Some(AppKind::Wallet),
             "translate" => Some(AppKind::Translate),
-            "video" => Some(AppKind::Video),
             "radio" => Some(AppKind::Radio),
             "compass" => Some(AppKind::Compass),
             "fitness" => Some(AppKind::Fitness),
@@ -969,6 +1178,160 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
                     cell_x,
                     cy + 32,
                     cell_w,
+                    16,
+                    Align::Center,
+                );
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Video list labels
+// ---------------------------------------------------------------------------
+
+unsafe fn build_video_list_labels(labels: *mut sys::lv_obj_t, files: &[VideoFile], page: usize) {
+    unsafe {
+        add_label(
+            labels,
+            "9:41",
+            &sys::lv_font_montserrat_12,
+            0x243440,
+            18,
+            6,
+            0,
+            16,
+            Align::Left,
+        );
+        add_label(
+            labels,
+            "Video",
+            &sys::lv_font_montserrat_24,
+            0x18242E,
+            74,
+            42,
+            300,
+            30,
+            Align::Left,
+        );
+        add_label(
+            labels,
+            "TF card videos",
+            &sys::lv_font_montserrat_16,
+            0x18242E,
+            28,
+            94,
+            300,
+            20,
+            Align::Left,
+        );
+        let total = files.len();
+        let right = if total == 0 {
+            "No video files".to_string()
+        } else {
+            format!(
+                "{} file{}  |  /mnt/sdcard/video",
+                total,
+                if total == 1 { "" } else { "s" }
+            )
+        };
+        add_label(
+            labels,
+            &right,
+            &sys::lv_font_montserrat_12,
+            0x5D6D7C,
+            400,
+            97,
+            372,
+            16,
+            Align::Right,
+        );
+        if total == 0 {
+            add_label(
+                labels,
+                "No videos found",
+                &sys::lv_font_montserrat_20,
+                0x18242E,
+                100,
+                296,
+                600,
+                24,
+                Align::Center,
+            );
+            add_label(
+                labels,
+                "Copy MP4 / MKV / AVI / MJPEG files to /mnt/sdcard/video",
+                &sys::lv_font_montserrat_14,
+                0x5D6D7C,
+                40,
+                334,
+                720,
+                18,
+                Align::Center,
+            );
+        } else {
+            let start = page * VIDEO_LIST_PER_PAGE;
+            let count = total.saturating_sub(start).min(VIDEO_LIST_PER_PAGE);
+            for slot in 0..count {
+                let f = &files[start + slot];
+                let (_, ry, _, _) = video_list_row_rect(slot);
+                add_label(
+                    labels,
+                    &f.name,
+                    &sys::lv_font_montserrat_16,
+                    0x18242E,
+                    88,
+                    ry + 6,
+                    650,
+                    20,
+                    Align::Left,
+                );
+                let sub = format!("{}  |  {}", f.rel, format_size(f.size));
+                add_label(
+                    labels,
+                    &sub,
+                    &sys::lv_font_montserrat_12,
+                    0x5D6D7C,
+                    88,
+                    ry + 27,
+                    650,
+                    16,
+                    Align::Left,
+                );
+            }
+            if total > VIDEO_LIST_PER_PAGE {
+                add_label(
+                    labels,
+                    "<",
+                    &sys::lv_font_montserrat_14,
+                    0x2F5E8E,
+                    VIDEO_LIST_PREV_RECT.0,
+                    VIDEO_LIST_PREV_RECT.1 + 1,
+                    VIDEO_LIST_PREV_RECT.2,
+                    18,
+                    Align::Center,
+                );
+                add_label(
+                    labels,
+                    ">",
+                    &sys::lv_font_montserrat_14,
+                    0x2F5E8E,
+                    VIDEO_LIST_NEXT_RECT.0,
+                    VIDEO_LIST_NEXT_RECT.1 + 1,
+                    VIDEO_LIST_NEXT_RECT.2,
+                    18,
+                    Align::Center,
+                );
+                let pages = (total + VIDEO_LIST_PER_PAGE - 1) / VIDEO_LIST_PER_PAGE;
+                let page_txt = format!("{} / {}", page + 1, pages);
+                add_label(
+                    labels,
+                    &page_txt,
+                    &sys::lv_font_montserrat_12,
+                    0x5D6D7C,
+                    300,
+                    420,
+                    200,
                     16,
                     Align::Center,
                 );

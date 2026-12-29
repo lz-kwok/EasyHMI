@@ -29,7 +29,10 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
 
 - 独立应用：`/usr/bin/easyhmi-video`，源码 `native/video-player/main.c`。
 - 接管 DRM：由启动器先 `lv_deinit()` 释放 DRM Master，再以子进程方式运行播放器；播放结束（EOF）或触摸退出后播放器恢复 CRTC 并退出，启动器重新初始化并**恢复到进入前的桌面页**（`return_page`）。
-- 桌面入口：模拟 Android 桌面第 2 页（Tools & widgets）的 **Video** 图标（原 Podcast 图标位）→ 启动 `/usr/bin/easyhmi-video`，自动播放 `/mnt/sdcard/video` 中按文件名排序的首个视频。
+- 桌面入口：模拟 Android 桌面第 2 页（Tools & widgets）的 **Video** 图标（原 Podcast 图标位）→ 打开启动器内 **视频文件列表**（`Screen::VideoList`），显示文件名、相对路径、大小（每页 5 项，>5 项显示 `<` / `>` 翻页，空列表显示提示）；点击文件行后以绝对路径为参数启动 `/usr/bin/easyhmi-video <path>`；播放结束/退出后重新扫描并回到文件列表，返回键/Home 回到桌面。
+- 文件列表扫描范围：`/mnt/sdcard/video` 递归（含 `test/` 子目录）+ `/mnt/sdcard` 根目录，扩展名 `.mp4/.m4v/.mov/.mkv/.avi/.mjpeg/.mjpg/.h264`。当前列表共 5 项：`video/qiaohuanxin_720p30.mp4`（13.9MB）与 `video/test/` 下 4 个测试片源。
+
+![Video 文件列表](../generated/screenshots/easyhmi-video-list.png)
 - 播放器 CLI：
   - 无参数：自动发现 `/mnt/sdcard/video` 或 `/mnt/sdcard` 下首个支持扩展名的视频。
   - `--loop` 循环播放；`--touch-exit` 触摸退出；`--no-sync` 不限速吞吐测试；`--threads N` 解码线程数（默认 2）；`--frames N` 限制显示帧数；`--dump FILE.ppm` 导出首帧；`--list` 列出首个视频。
@@ -114,13 +117,14 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
 
 实测流程（ADB 注入 `/dev/input/event0` 触摸）：
 
-1. 桌面左滑到第 2 页（Tools & widgets），点击 **Video** 图标 (248,284)。
-2. 启动器日志：`Launching VIDEO PLAYER (/usr/bin/easyhmi-video) from page 1`，释放 DRM 后子进程 `/usr/bin/easyhmi-video` 启动。
-3. 播放器自动选中 `/mnt/sdcard/video/h264_baseline_720p30.mp4`，输出：
-   `PLAYER_SUMMARY: ... h264 1280x720 ... decoded=240 displayed=240 dropped=0 elapsed_ms=8003 avg_fps=29.99 ...`
-4. EOF 后播放器退出并恢复 CRTC；启动器重新初始化，日志输出 `EASYHMI LAUNCHER restored page 1`，仍停留在第 2 页。
-5. 在同一 Video 图标位置再次点击，第二次成功启动并 0 丢帧播放；退出后仍恢复第 2 页（验证两次）。
-6. 断电重启后部署最终版本（含 >720P 拒绝保护）复测：1080P 片源在初始化 DRM/解码资源前被拒绝，输出 `unsupported resolution 1920x1080: this RK3506 build supports up to 720P (1280x720)`、返回码 1，板卡保持正常；随后从桌面 Video 图标再次完成两次 720P30 播放（240/240 帧，0 丢帧）并均返回第 2 页。
+1. 桌面左滑到第 2 页（Tools & widgets），点击 **Video** 图标 (248,284)；启动器进入视频文件列表，此时不会启动播放器进程。
+2. 列表显示 5 个文件（文件名 + 相对路径 + 大小）：第 1 行 `qiaohuanxin_720p30.mp4`（`video/qiaohuanxin_720p30.mp4 | 13.9 MB`），后续为 `test/` 下 4 个测试片源；列表截图见 `../generated/screenshots/easyhmi-video-list.png`。
+3. 点击第 1 行 (400,152)：日志输出 `VIDEO_LIST: selected /mnt/sdcard/video/qiaohuanxin_720p30.mp4` 与 `Launching VIDEO PLAYER (/usr/bin/easyhmi-video) from page 1 file=/mnt/sdcard/video/qiaohuanxin_720p30.mp4`；启动器释放 DRM 后子进程带文件路径启动。
+4. 播放器输出 `PLAYER_START: file=/mnt/sdcard/video/qiaohuanxin_720p30.mp4 ...`；完整 75.07s 播放：`decoded=2252 displayed=2252 dropped=0 elapsed_ms=75111.5 avg_fps=29.98 rga_avg_ms=1.70 flip_avg_ms=0.03`。
+5. EOF 后播放器退出并恢复 CRTC；启动器重新初始化并输出 `EASYHMI LAUNCHER restored page 1`、`EASYHMI LAUNCHER restored video list`，回到文件列表。
+6. 点击列表第 2 行 (400,208) 的 `test/h264_baseline_720p30.mp4`：启动并 240/240 帧、0 丢帧播放，EOF 后再次回到文件列表；点击第 3 行 `test/h264_high_4m_720p30.mp4` 同样 240/240 帧、0 丢帧并返回列表。
+7. 点击列表返回箭头 (40,56) 回到第 2 页桌面；再次点击 Video 图标可重新进入列表并选择文件（已实测）。
+8. 断电重启后部署最终版本（含 >720P 拒绝保护）复测：1080P 片源在初始化 DRM/解码资源前被拒绝，输出 `unsupported resolution 1920x1080: this RK3506 build supports up to 720P (1280x720)`、返回码 1，板卡保持正常；720P30 验证流程在桌面 Video 入口两次 0 丢帧通过。
 
 解码首帧截图（经 RGA 缩放为 800×450 并上下加黑边，写入 800×480 DRM 帧缓冲）：
 

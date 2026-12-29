@@ -8,7 +8,7 @@ use std::ffi::CString;
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
-use ui::{Ui, UiEvent, take_events};
+use ui::{LaunchAction, Ui, UiEvent, take_events};
 
 const GAME_PATHS: [&str; 3] = [
     "/usr/bin/neon-snake",
@@ -19,6 +19,7 @@ const GAME_NAMES: [&str; 3] = ["NEON SNAKE", "ANGRY BIRDS", "VIDEO PLAYER"];
 
 fn main() {
     let mut return_page = 0usize;
+    let mut start_video_list = false;
     loop {
         rs_lvgl::init();
 
@@ -55,6 +56,10 @@ fn main() {
             ui.set_page(return_page);
             println!("EASYHMI LAUNCHER restored page {}", return_page);
         }
+        if start_video_list {
+            ui.open_video_list();
+            println!("EASYHMI LAUNCHER restored video list");
+        }
         if let Ok(view) = std::env::var("EASYHMI_VIEW") {
             ui.debug_view(&view);
         }
@@ -71,7 +76,7 @@ fn main() {
             return;
         }
 
-        let mut selection: Option<usize> = None;
+        let mut selection: Option<LaunchAction> = None;
         while selection.is_none() {
             for ev in take_events() {
                 match ev {
@@ -95,26 +100,39 @@ fn main() {
             thread::sleep(Duration::from_millis(8));
         }
 
-        let idx = selection.unwrap();
+        let launch = selection.unwrap();
+        let idx = launch.index;
         return_page = ui.current_page();
-        println!(
-            "Launching {} ({}) from page {}",
-            GAME_NAMES[idx], GAME_PATHS[idx], return_page
-        );
+        start_video_list = ui.in_video_list();
+        if let Some(arg) = &launch.arg {
+            println!(
+                "Launching {} ({}) from page {} file={}",
+                GAME_NAMES[idx], GAME_PATHS[idx], return_page, arg
+            );
+        } else {
+            println!(
+                "Launching {} ({}) from page {}",
+                GAME_NAMES[idx], GAME_PATHS[idx], return_page
+            );
+        }
 
-        // Release DRM Master / LVGL before transferring ownership to the game process.
+        // Release DRM Master / LVGL before transferring ownership to the child process.
         unsafe {
             rs_lvgl::deinit();
         }
         drop(ui);
 
-        let status = Command::new(GAME_PATHS[idx]).status();
+        let mut cmd = Command::new(GAME_PATHS[idx]);
+        if let Some(arg) = launch.arg {
+            cmd.arg(arg);
+        }
+        let status = cmd.status();
         match status {
             Ok(st) => println!("{} exited: {:?}", GAME_NAMES[idx], st.code()),
             Err(e) => eprintln!("Failed to launch {}: {e}", GAME_PATHS[idx]),
         }
         thread::sleep(Duration::from_millis(200));
-        // Loop re-initializes LVGL/DRM and restores the home page.
+        // Loop re-initializes LVGL/DRM and restores the previous page or video list.
     }
 }
 

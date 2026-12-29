@@ -3521,6 +3521,83 @@ fn draw_generic_content(buf: &mut [u32], kind: AppKind) {
     fill_round_rect(buf, w, h, 280.0, 386.0, 240.0, 32.0, 16.0, tint, tint, 255);
 }
 
+pub const VIDEO_LIST_PER_PAGE: usize = 5;
+pub const VIDEO_LIST_PREV_RECT: (i32, i32, i32, i32) = (24, 418, 76, 20);
+pub const VIDEO_LIST_NEXT_RECT: (i32, i32, i32, i32) = (700, 418, 76, 20);
+
+pub fn video_list_row_rect(slot: usize) -> (i32, i32, i32, i32) {
+    (24, 126 + slot as i32 * 56, 752, 52)
+}
+
+/// Light Material-style TF-card video browser. Labels are layered by LVGL.
+pub fn render_video_list(buf: &mut [u32], total: usize, page: usize) {
+    let w = SCREEN_W;
+    let h = SCREEN_H;
+    draw_app_shell(buf, false);
+    draw_card(buf, w, h, 20.0, 120.0, 760.0, 294.0, 22.0);
+
+    let start = page * VIDEO_LIST_PER_PAGE;
+    let count = total.saturating_sub(start).min(VIDEO_LIST_PER_PAGE);
+    if count == 0 {
+        fill_circle(buf, w, h, 401.0, 226.0, 62.0, 0x243B53, 20);
+        fill_circle(buf, w, h, 400.0, 222.0, 62.0, 0xFFFFFF, 255);
+        draw_icon(buf, w, h, 400, 222, 92, AppKind::Video);
+    } else {
+        for slot in 0..count {
+            let (rx, ry, rw, _rh) = video_list_row_rect(slot);
+            draw_icon(buf, w, h, rx + 30, ry + 26, 38, AppKind::Video);
+            // Right chevron.
+            draw_line_thick(
+                buf,
+                w,
+                h,
+                rx as f32 + rw as f32 - 30.0,
+                ry as f32 + 20.0,
+                rx as f32 + rw as f32 - 24.0,
+                ry as f32 + 26.0,
+                2.4,
+                0x8494A4,
+                255,
+            );
+            draw_line_thick(
+                buf,
+                w,
+                h,
+                rx as f32 + rw as f32 - 24.0,
+                ry as f32 + 26.0,
+                rx as f32 + rw as f32 - 30.0,
+                ry as f32 + 32.0,
+                2.4,
+                0x8494A4,
+                255,
+            );
+            if slot + 1 < count {
+                fill_round_rect(
+                    buf,
+                    w,
+                    h,
+                    rx as f32 + 64.0,
+                    ry as f32 + 55.0,
+                    rw as f32 - 88.0,
+                    1.0,
+                    0.0,
+                    0xE6EDF5,
+                    0xE6EDF5,
+                    255,
+                );
+            }
+        }
+    }
+
+    if total > VIDEO_LIST_PER_PAGE {
+        for (x, y, rw, rh) in [VIDEO_LIST_PREV_RECT, VIDEO_LIST_NEXT_RECT] {
+            fill_round_rect(
+                buf, w, h, x as f32, y as f32, rw as f32, rh as f32, 10.0, 0xE3EAF2, 0xDCE5EF, 255,
+            );
+        }
+    }
+}
+
 pub fn render_app(buf: &mut [u32], kind: AppKind, st: &AppRenderState) {
     let w = SCREEN_W;
     let h = SCREEN_H;

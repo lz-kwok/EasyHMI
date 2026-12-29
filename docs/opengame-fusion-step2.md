@@ -20,8 +20,9 @@
   - Calculator：`calc.rs` 四则运算状态机（连续运算、小数、百分号、正负号、退格、除零 Error），深色 Material 键位
   - Clock（表盘 + 世界时钟）、Weather（主卡 + 逐小时 + 5 日）、Notes（双栏便签选择）、Music（播放/暂停切换）、Settings（4 个开关）、Recorder（开始/停止 + 实时计时）、Files、Maps
   - 其他标准应用（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Radio、Compass、Fitness）进入统一模拟应用页
-- 游戏/视频入口：点击第 1 页 **NEON SNAKE** / **ANGRY BIRDS** 或第 2 页 **Video** 图标后释放 LVGL/DRM Master → 等待运行子进程（游戏或 `/usr/bin/easyhmi-video`）→ 子进程退出后重新初始化并恢复进入前的桌面页（实测连续两次从第 2 页启动视频播放、EOF 后返回第 2 页）
-- 独立视频播放器 `/usr/bin/easyhmi-video`：TF 卡 720P H.264/MJPEG 软解 + RGA 缩放 + DRM 双缓冲；详见证 `docs/video-playback.md`
+- 游戏入口：点击第 1 页 **NEON SNAKE** / **ANGRY BIRDS** 图标后释放 LVGL/DRM Master → 等待运行子进程游戏 → 子进程退出后重新初始化并恢复进入前的桌面页
+- 视频入口：点击第 2 页 **Video** 图标先进入启动器内视频文件列表；点击文件后释放 LVGL/DRM Master 并以文件路径运行 `/usr/bin/easyhmi-video <path>`；EOF/退出后重新初始化并回到文件列表（列表返回键回第 2 页桌面）
+- 独立视频播放器 `/usr/bin/easyhmi-video`：TF 卡 720P H.264/MJPEG 软解 + RGA 缩放 + DRM 双缓冲；桌面 Video 图标先显示文件列表（名称/路径/大小），点击文件后带路径启动，播放结束返回列表；详见证 `docs/video-playback.md`
 - 两个游戏都保留侧栏 **MENU** 按钮（44px 触控高度），点击退出回桌面：
   - NEON SNAKE 重新排布侧栏以容纳 MENU（保留 D-pad、分数、最高分、速度）
   - ANGRY BIRDS 将 RESTART 与 MENU 并排放在侧栏底部
