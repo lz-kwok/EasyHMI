@@ -30,6 +30,9 @@ pub struct IrProject {
     pub resources: Value,
     #[serde(default)]
     pub platform_constraints: Value,
+    /// Optional deterministic simulator configuration (IO mappings, sensor models, etc.).
+    #[serde(default)]
+    pub simulation: Value,
 }
 
 impl IrProject {

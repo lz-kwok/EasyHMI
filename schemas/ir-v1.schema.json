@@ -4,19 +4,60 @@
   "title": "EasyHMI Platform-independent IR v1",
   "description": "Stable contract between EasyHMI compiler/tools and runtime/simulator/renderers.",
   "type": "object",
-  "required": ["schema_version", "ir_version", "project", "device", "logic", "ui"],
+  "required": [
+    "schema_version",
+    "ir_version",
+    "project",
+    "device",
+    "logic",
+    "ui"
+  ],
   "properties": {
-    "schema_version": {"type": "string", "const": "1.0"},
-    "ir_version": {"type": "string", "const": "1.0"},
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "ir_version": {
+      "type": "string",
+      "const": "1.0"
+    },
     "project": {
       "type": "object",
-      "required": ["id", "name", "target"],
-      "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "target": {"type": "string"}}
+      "required": [
+        "id",
+        "name",
+        "target"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      }
     },
-    "device": {"type": "object"},
-    "logic": {"type": "object"},
-    "ui": {"type": "object"},
-    "resources": {"type": "object"},
-    "platform_constraints": {"type": "object"}
+    "device": {
+      "type": "object"
+    },
+    "logic": {
+      "type": "object"
+    },
+    "ui": {
+      "type": "object"
+    },
+    "resources": {
+      "type": "object"
+    },
+    "platform_constraints": {
+      "type": "object"
+    },
+    "simulation": {
+      "type": "object",
+      "description": "Optional deterministic simulator configuration (IO mappings, sensor models, etc.)"
+    }
   }
 }

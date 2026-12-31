@@ -12,6 +12,7 @@
     "device": {"type": "string"},
     "logic": {"type": "string"},
     "scene": {"type": "string"},
-    "scenarios": {"type": "array", "items": {"type": "string"}}
+    "scenarios": {"type": "array", "items": {"type": "string"}},
+    "simulation": {"type": "string", "description": "Optional simulator configuration file (sim-config-v1)"}
   }
 }

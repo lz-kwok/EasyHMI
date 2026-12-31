@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/sim-recording-v1.schema.json",
+  "title": "EasyHMI Simulation Recording v1",
+  "description": "Recorded deterministic scenario inputs and expected runtime result/events for later replay diffing.",
+  "type": "object",
+  "required": ["schema_version", "project", "seed", "scenario", "expected"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "project": {"type": "string"},
+    "seed": {"type": "integer", "minimum": 0},
+    "scenario": {"type": "object", "required": ["schema_version", "id", "steps"]},
+    "expected": {"type": "object", "description": "ScenarioResult: ok, steps_run, failures, trace, final_state, active_alarms, snapshot"}
+  }
+}

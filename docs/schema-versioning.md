@@ -11,6 +11,9 @@
 | `logic.json` | `logic-model-v1.schema.json` | 状态机、迁移、条件、动作 |
 | `scene.json` | `scene-v1.schema.json` | 页面、控件、绑定、交互动作 |
 | `generated/ir.json` | `ir-v1.schema.json` | 编译器输出的平台无关 IR，含 `schema_version` 与 `ir_version` |
+| `simulation.json` | `sim-config-v1.schema.json` | 仿真 IO/传感器配置（可选，编译进 IR 的 `simulation` 字段） |
+| `*.recording.json` | `sim-recording-v1.schema.json` | 确定性输入录制与期望结果，用于重放差异定位 |
+| 仿真报告 | `sim-report-v1.schema.json` | 场景结果、覆盖率指标或回放差异报告 |
 
 ## 2. 兼容规则
 

@@ -11,6 +11,10 @@
     "scenarios/overpressure_fault.json",
     "scenarios/parameter_limits.json",
     "scenarios/comm_loss.json",
-    "scenarios/alarm_recovery.json"
-  ]
+    "scenarios/alarm_recovery.json",
+    "scenarios/modbus_faults.json",
+    "scenarios/local_io.json",
+    "scenarios/sensor_noise.json"
+  ],
+  "simulation": "simulation.json"
 }

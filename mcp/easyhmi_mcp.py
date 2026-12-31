@@ -167,11 +167,11 @@ MCP_TOOLS = [
     },
     {
         "name": "run_ui_test",
-        "description": "Run EasyHMI verification suites: deterministic core tests (core), pump project replay scenarios (project), PC vs RK3506 pump-hmi conformance (conformance), RK3506 hardware/DRM/evdev/process checks (hardware), or all.",
+        "description": "Run EasyHMI verification suites: deterministic core tests (core), pump project replay scenarios (project), Stage 2 Modbus/IO/sensor protocol reports and record/replay (protocol), PC vs RK3506 pump-hmi conformance (conformance), RK3506 hardware/DRM/evdev/process checks (hardware), or all.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "suite": {"type": "string", "enum": ["core", "project", "conformance", "hardware", "all"], "default": "all"}
+                "suite": {"type": "string", "enum": ["core", "project", "protocol", "conformance", "hardware", "all"], "default": "all"}
             },
             "additionalProperties": False,
         },
@@ -745,6 +745,67 @@ def _project_scenarios(project: str = "examples/pump_rtu") -> list[str]:
         return []
 
 
+def _run_sim_cli(project: str, scenario: str, extra_args: list[str], timeout: int = 300):
+    project_dir = _resolve_project(project)
+    scenario_path = _resolve_scenario(project_dir, scenario)
+    cmd = [
+        "cargo", "run", "--quiet", "-p", "easyhmi-sim", "--",
+        "--project", str(project_dir),
+        "--scenario", str(scenario_path),
+    ] + extra_args
+    rc, out = _run_host_cargo(cmd, timeout=timeout)
+    return rc, _extract_json_object(out), out
+
+
+def _run_protocol_suite(project: str = "examples/pump_rtu") -> tuple[bool, list[dict]]:
+    """Run Stage 2 protocol/IO/sensor reports and a recording round-trip via MCP."""
+    results = []
+    all_ok = True
+    for scenario in (
+        "scenarios/modbus_faults.json",
+        "scenarios/local_io.json",
+        "scenarios/sensor_noise.json",
+    ):
+        name = Path(scenario).stem
+        rc, report, out = _run_sim_cli(project, scenario, ["--report"])
+        ok = rc == 0 and isinstance(report, dict) and report.get("ok") is True
+        if ok:
+            coverage = report.get("coverage") or {}
+            detail = (
+                f"transitions={len(coverage.get('transitions_visited', []))}/{coverage.get('transitions_total', 0)} "
+                f"alarms={len(coverage.get('alarms_triggered', []))}/{coverage.get('alarms_total', 0)} "
+                f"events={coverage.get('events_total', 0)}"
+            )
+        else:
+            detail = (out or "")[-600:]
+        results.append({"name": f"protocol:pump_rtu:{name}", "ok": ok, "detail": detail})
+        all_ok = all_ok and ok
+
+    # Record modbus_faults and replay the recording; a clean replay has zero diffs.
+    tmp_dir = Path(tempfile.mkdtemp(prefix="easyhmi-rec-"))
+    try:
+        rec_path = tmp_dir / "modbus_faults.recording.json"
+        rc_rec, rec_out, raw_rec = _run_sim_cli(
+            project, "scenarios/modbus_faults.json", ["--record", str(rec_path)]
+        )
+        rec_ok = rc_rec == 0 and isinstance(rec_out, dict) and rec_out.get("recorded") is True and rec_path.is_file()
+        if rec_ok:
+            rc_rep, diff, raw_rep = _run_sim_cli(
+                project, "scenarios/modbus_faults.json", ["--replay-recording", str(rec_path)]
+            )
+            rep_ok = rc_rep == 0 and isinstance(diff, dict) and diff.get("ok") is True and not diff.get("differences")
+            detail = "recording replay identical (0 diffs)" if rep_ok else (raw_rep or "")[-600:]
+        else:
+            rep_ok = False
+            detail = (raw_rec or "")[-600:]
+        ok = rec_ok and rep_ok
+        results.append({"name": "protocol:pump_rtu:record_replay", "ok": ok, "detail": detail})
+        all_ok = all_ok and ok
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return all_ok, results
+
+
 def _run_conformance_suite(project: str = "examples/pump_rtu") -> tuple[bool, list[dict]]:
     """Run identical scenarios in host easyhmi-sim and RK3506 pump-hmi self-test and compare results."""
     results = []
@@ -804,6 +865,10 @@ def tool_run_ui_test(args):
                 "detail": f"deterministic={r.get('deterministic', False)} {r.get('message', '')}",
             })
             overall_ok = overall_ok and ok
+    if suite in ("protocol", "all"):
+        ok, protocol_results = _run_protocol_suite("examples/pump_rtu")
+        results.extend(protocol_results)
+        overall_ok = overall_ok and ok
     if suite in ("conformance", "all"):
         ok, conformance_results = _run_conformance_suite("examples/pump_rtu")
         results.extend(conformance_results)

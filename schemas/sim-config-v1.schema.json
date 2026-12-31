@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/sim-config-v1.schema.json",
+  "title": "EasyHMI Simulation Config v1",
+  "description": "Deterministic simulator configuration: Modbus RTU link, local DI/DO channel mapping and sensor noise models.",
+  "type": "object",
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "modbus": {
+      "type": "object",
+      "properties": {
+        "protocol": {"type": "string", "description": "Device protocol id to bind; defaults to a protocol with transport rs485/modbus_rtu"},
+        "unit_id": {"type": "integer", "minimum": 1, "maximum": 247}
+      }
+    },
+    "io": {
+      "type": "object",
+      "properties": {
+        "di": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["channel", "property"],
+            "properties": {
+              "channel": {"type": "string"},
+              "property": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        },
+        "do": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["channel", "property"],
+            "properties": {
+              "channel": {"type": "string"},
+              "property": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "sensors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["noise_amplitude", "seed"],
+        "properties": {
+          "noise_amplitude": {"type": "number", "minimum": 0},
+          "seed": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

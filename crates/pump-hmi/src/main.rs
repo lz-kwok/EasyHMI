@@ -16,6 +16,9 @@ const SCENARIO_OVERPRESSURE: &str = include_str!("../../../examples/pump_rtu/sce
 const SCENARIO_PARAMETER_LIMITS: &str = include_str!("../../../examples/pump_rtu/scenarios/parameter_limits.json");
 const SCENARIO_COMM_LOSS: &str = include_str!("../../../examples/pump_rtu/scenarios/comm_loss.json");
 const SCENARIO_ALARM_RECOVERY: &str = include_str!("../../../examples/pump_rtu/scenarios/alarm_recovery.json");
+const SCENARIO_MODBUS_FAULTS: &str = include_str!("../../../examples/pump_rtu/scenarios/modbus_faults.json");
+const SCENARIO_LOCAL_IO: &str = include_str!("../../../examples/pump_rtu/scenarios/local_io.json");
+const SCENARIO_SENSOR_NOISE: &str = include_str!("../../../examples/pump_rtu/scenarios/sensor_noise.json");
 const COMMANDS: [&str; 4] = ["start", "stop", "acknowledge_alarm", "reset_fault"];
 
 static PENDING_CMD: AtomicI32 = AtomicI32::new(-1);
@@ -140,6 +143,9 @@ fn maybe_run_self_test() -> Option<i32> {
         "parameter_limits" => SCENARIO_PARAMETER_LIMITS,
         "comm_loss" => SCENARIO_COMM_LOSS,
         "alarm_recovery" => SCENARIO_ALARM_RECOVERY,
+        "modbus_faults" => SCENARIO_MODBUS_FAULTS,
+        "local_io" => SCENARIO_LOCAL_IO,
+        "sensor_noise" => SCENARIO_SENSOR_NOISE,
         other => {
             eprintln!("unknown EASYHMI_SELF_TEST scenario: {other}");
             return Some(2);

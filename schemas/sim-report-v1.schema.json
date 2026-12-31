@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/sim-report-v1.schema.json",
+  "title": "EasyHMI Simulation Report v1",
+  "description": "Scenario execution report with coverage metrics, and recording replay diff report shape.",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "scenario_id": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "result": {"type": "object", "description": "ScenarioResult (present in simulation report)"},
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "transitions_total": {"type": "integer", "minimum": 0},
+        "transitions_visited": {"type": "array", "items": {"type": "string"}},
+        "transitions_missed": {"type": "array", "items": {"type": "string"}},
+        "alarms_total": {"type": "integer", "minimum": 0},
+        "alarms_triggered": {"type": "array", "items": {"type": "string"}},
+        "alarms_not_triggered": {"type": "array", "items": {"type": "string"}},
+        "commands_executed": {"type": "array", "items": {"type": "string"}},
+        "states_visited": {"type": "array", "items": {"type": "string"}},
+        "events_total": {"type": "integer", "minimum": 0}
+      }
+    },
+    "checked_steps": {"type": "integer", "minimum": 0},
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "expected", "actual"],
+        "properties": {
+          "path": {"type": "string"},
+          "expected": {},
+          "actual": {}
+        }
+      }
+    }
+  }
+}

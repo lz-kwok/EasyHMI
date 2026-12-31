@@ -22,7 +22,11 @@ examples/pump_rtu/
 │   ├── overpressure_fault.json
 │   ├── parameter_limits.json
 │   ├── comm_loss.json
-│   └── alarm_recovery.json
+│   ├── alarm_recovery.json
+│   ├── modbus_faults.json
+│   ├── local_io.json
+│   └── sensor_noise.json
+├── simulation.json          # Modbus/DI-DO/传感器噪声仿真配置（编译进 IR）
 └── generated/ir.json       # 由 easyhmi-compiler 生成并提交，供 pump-hmi 静态嵌入
 ```
 
@@ -67,9 +71,9 @@ print(m.HANDLERS["deploy_device"]({"app": "pump-hmi"}))
 
 ## 4. 验收记录
 
-- 主机单元/集成测试：8 个泵切片测试通过（工程编译、启动停止、超压故障确认复位、双跑确定性回放、参数上下限拒绝、通信丢失/恢复、非锁存报警自动恢复、锁存报警需确认、命令超时与截止时间竞争、掉电重启初始状态）
-- PC 仿真：5 个场景（`start_stop`、`overpressure_fault`、`parameter_limits`、`comm_loss`、`alarm_recovery`）均通过，连续两次运行快照/事件完全一致
-- PC/RK3506 一致性：`run_ui_test suite=conformance` 在主机 `easyhmi-sim` 与 RK3506 `pump-hmi` 自检上运行同一组 5 个场景，`final_state`、`active_alarms`、`snapshot` 与 `trace` 逐项一致
+- 主机单元/集成测试：8 个泵切片基础测试 + 6 个阶段 2 仿真测试通过（Modbus 缩放/故障注入、DI/DO、传感器噪声、录制回放差异定位、覆盖率报告等）
+- PC 仿真：8 个场景均通过（含 `modbus_faults`、`local_io`、`sensor_noise`），连续两次运行快照/事件完全一致；阶段 2 详情见 `docs/stage2-simulation.md`
+- PC/RK3506 一致性：`run_ui_test suite=conformance` 在主机 `easyhmi-sim` 与 RK3506 `pump-hmi` 自检上运行同一组 8 个场景，`final_state`、`active_alarms`、`snapshot` 与 `trace` 逐项一致
 - 真机渲染与部署：MCP `capture_screenshot(game=pump-hmi)` 生成 800×480 PNG 到 `generated/screenshots/pump-hmi.png` 并恢复桌面；MCP `deploy_device(app=pump-hmi)` 部署到 `/usr/bin/pump-hmi`，进程运行、VmRSS 约 5.3 MiB
 - 真机自动演示：从 `stopped → starting → running → fault`，4000ms 时活动报警为 `over_pressure`，退出码 0
 - 既有基线：`easyhmi-launcher` 恢复运行，ADB、显示/触摸、进程日志检查通过；启动优化结果见 `docs/boot-optimization.md`

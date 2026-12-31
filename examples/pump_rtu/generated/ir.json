@@ -522,5 +522,43 @@
       "height": 480,
       "width": 800
     }
+  },
+  "simulation": {
+    "$schema": "../../schemas/sim-config-v1.schema.json",
+    "io": {
+      "di": [
+        {
+          "channel": "overload",
+          "description": "Motor overload digital input",
+          "property": "overload"
+        }
+      ],
+      "do": [
+        {
+          "channel": "pump_running",
+          "description": "Pump run digital output feedback",
+          "property": "pump_running"
+        }
+      ]
+    },
+    "modbus": {
+      "protocol": "modbus_rtu",
+      "unit_id": 1
+    },
+    "schema_version": "1.0",
+    "sensors": {
+      "flow": {
+        "noise_amplitude": 0.05,
+        "seed": 44
+      },
+      "pressure": {
+        "noise_amplitude": 0.01,
+        "seed": 42
+      },
+      "temperature": {
+        "noise_amplitude": 0.1,
+        "seed": 43
+      }
+    }
   }
 }

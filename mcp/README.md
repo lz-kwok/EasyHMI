@@ -59,11 +59,11 @@ OpenCode 中可用 `opencode mcp list` 查看状态（应显示 `✓ easyhmi con
 | `build_ui` | 构建 `neon-snake` / `angry-birds` / `easyhmi-launcher` / `pump-hmi`（RK3506 ARMv7 release 自动 strip）或 host core |
 | `run_simulator` | 运行 `snake-core` / `angry-core` 主机确定性测试/仿真，返回 passed/failed 统计 |
 | `capture_screenshot` | 通过 ADB 在 RK3506 上运行 LVGL 快照模式（launcher / 游戏 / `pump-hmi`），输出 800x480 PNG 到 `generated/screenshots/`，默认恢复启动器面板；启动器支持 `view`（`page1`、`calendar`、`calculator`、`notes` 等）与 `qa_taps`（如 `tap,113,355;swipe,700,220,100,220`）在快照前跳转/回放交互 |
-| `run_ui_test` | 运行验证套件：`core`（两个 core 单测）、`project`（泵工程 5 个行为场景回放，确定性检查）、`conformance`（PC 仿真与 RK3506 `pump-hmi` 自检逐场景比对快照/事件）、`hardware`（ADB/DRM/触摸/进程/日志检查）、`all` |
+| `run_ui_test` | 运行验证套件：`core`（两个 core 单测）、`project`（泵工程 8 个行为场景回放，确定性检查）、`protocol`（Modbus/IO/传感器报告、覆盖率与录制回放零差异闭环）、`conformance`（PC 仿真与 RK3506 `pump-hmi` 自检逐场景比对快照/事件）、`hardware`（ADB/DRM/触摸/进程/日志检查）、`all` |
 | `deploy_device` | 调用构建/部署脚本，推送并启动指定应用（`easyhmi-launcher` / `neon-snake` / `angry-birds` / `pump-hmi`）到 RK3506，验证进程/日志/内存 |
 | `validate_project` | 校验设备工程 `project.json` + `device.json` + `logic.json` + `scene.json`：版本、引用、条件、绑定、命令与动作 |
 | `compile_project` | 校验并编译设备工程为平台无关 IR v1，默认输出 `examples/pump_rtu/generated/ir.json` |
-| `run_behavior_sim` | 运行确定性行为场景：命令接受/拒绝、属性变化、定时器迁移、报警和状态断言 |
+| `run_behavior_sim` | 运行确定性行为场景：命令、属性、定时器、报警、Modbus RTU 寄存器/线圈读写、本地 DI/DO、传感器噪声及超时/丢包/CRC/离线故障注入 |
 | `run_replay_test` | 同一行为场景运行两次并比较快照，验证相同输入产生一致状态结果 |
 
 ## 3. 调用示例（JSON-RPC）
@@ -84,11 +84,11 @@ printf '%s\n' \
 4. `validate_ui` → 获取结构化错误/警告
 5. `validate_project` → 校验 Device / Logic / Scene 模型与引用
 6. `compile_project` → 生成 IR v1
-7. `run_behavior_sim` / `run_replay_test` → 行为仿真与确定性回放
+7. `run_behavior_sim` / `run_replay_test` → 行为仿真、协议/IO 故障注入与确定性回放
 8. `run_simulator` → 跑 core 确定性测试
 9. `build_ui` → 交叉编译 RK3506 release
 10. `capture_screenshot` → 抓取 LVGL 快照做视觉检查
-11. `run_ui_test` → core + project + conformance + 真机硬件/DRM/触摸检查
+11. `run_ui_test` → core + project + protocol + conformance + 真机硬件/DRM/触摸检查
 12. `deploy_device` → 部署到 `/usr/bin/...` 并启动
 
 ## 4. 设计与安全边界

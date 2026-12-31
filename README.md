@@ -37,6 +37,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 - ✅ **声明式契约**：`device-capability.json`、`game-scene-v1` JSON DSL、JSON Schema 与 `validate_ui` / `inspect_ui` / `generate_ui`
 - ✅ **设备语义模型与 IR**：`device-model-v1` / `logic-model-v1` / `scene-v1` / `ir-v1` Schema，`device-model` / `easyhmi-ir` / `easyhmi-compiler` / `easyhmi-runtime-core` / `easyhmi-sim`，PC 与 RK3506 共享同一运行核心
 - ✅ **工业 RTU 垂直切片**：`examples/pump_rtu` 泵控制器工程（设备模型、状态机逻辑、场景、启动停止、超压、参数越界、通信丢失、报警恢复场景），PC 仿真回放与 RK3506 真机 `pump-hmi` 均通过
+- ✅ **阶段 2 确定性仿真基础**：Modbus RTU + 本地 DI/DO 虚拟适配、超时/丢包/CRC/离线/传感器噪声故障注入、录制/回放差异定位与覆盖率报告，详见 `docs/stage2-simulation.md`
 - ✅ **easyhmi-mcp 工具链**：设备能力、组件列表、场景校验/检查/生成、交叉构建、确定性仿真、ADB 快照、硬件测试、一键部署
 - ✅ **Agent Skill**：`easyhmi-game`（参考 OpenGame 工作流，包含 brief / 3C / Game Feel / 风格 / 验证门禁 / RK3506 目标说明）
 - ✅ **硬件验证**：DRM connector `DPI-1` 800×480@73.09Hz、Dumb Buffer/Page Flip 3286 帧 @73fps、Goodix 触摸 17 次按下/200 条事件
@@ -265,11 +266,11 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 | `build_ui` | 构建游戏/面板/`pump-hmi`（RK3506 release 自动 strip）或 host core |
 | `run_simulator` | 运行 `snake-core`/`angry-core` 确定性测试，返回 passed/failed |
 | `capture_screenshot` | ADB 运行 LVGL 快照并转 PNG 到 `generated/screenshots/`（支持 launcher / 游戏 / `pump-hmi`），默认恢复桌面；启动器支持 `view`（`page1`/`calendar`/`calculator` 等）与 `qa_taps` 回放点击/滑动 |
-| `run_ui_test` | `core` / `project` / `conformance` / `hardware` / `all` 验证套件（项目行为回放、PC/真机一致性、ADB、DRM、触摸、进程、日志） |
+| `run_ui_test` | `core` / `project` / `protocol` / `conformance` / `hardware` / `all` 验证套件（项目行为回放、Modbus/IO/故障仿真报告与录制回放、PC/真机一致性、ADB、DRM、触摸、进程、日志） |
 | `deploy_device` | 调用白名单部署脚本推送并启动应用（含 `pump-hmi`），检查进程/日志/内存 |
 | `validate_project` | 校验设备工程（Device + Logic + Scene + Project）：Schema 版本、引用、条件、绑定、命令与动作 |
 | `compile_project` | 校验并编译设备工程为平台无关 IR v1（`examples/pump_rtu/generated/ir.json`） |
-| `run_behavior_sim` | 运行确定性行为场景（命令、属性变化、定时器、报警、状态断言） |
+| `run_behavior_sim` | 运行确定性行为场景（命令、属性变化、定时器、报警、Modbus RTU、本地 DI/DO、传感器噪声与故障注入） |
 | `run_replay_test` | 同一场景运行两次并比对快照，验证确定性回放 |
 
 详细说明与配置示例见 `mcp/README.md`。

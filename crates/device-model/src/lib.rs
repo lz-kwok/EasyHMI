@@ -57,6 +57,8 @@ pub struct ProjectManifest {
     pub scene: String,
     #[serde(default)]
     pub scenarios: Vec<String>,
+    #[serde(default)]
+    pub simulation: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -350,7 +352,27 @@ pub fn validate_manifest(m: &ProjectManifest) -> ValidationReport {
             r.error(format!("project.{name} must not be empty"));
         }
     }
+    if let Some(sim) = &m.simulation {
+        if sim.trim().is_empty() {
+            r.error("project.simulation must not be empty when present");
+        }
+    }
     r
+}
+
+pub fn load_simulation(dir: &Path, manifest: &ProjectManifest) -> Result<Value, String> {
+    match &manifest.simulation {
+        Some(rel) if !rel.trim().is_empty() => {
+            let value: Value = read_json(&dir.join(rel))?;
+            if !value.is_null()
+                && value.get("schema_version").and_then(|v| v.as_str()) != Some("1.0")
+            {
+                return Err(format!("{}: simulation.schema_version must be 1.0", rel));
+            }
+            Ok(value)
+        }
+        _ => Ok(Value::Null),
+    }
 }
 
 pub fn validate_condition(

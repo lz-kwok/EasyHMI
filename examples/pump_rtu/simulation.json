@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schemas/sim-config-v1.schema.json",
+  "schema_version": "1.0",
+  "modbus": {
+    "protocol": "modbus_rtu",
+    "unit_id": 1
+  },
+  "io": {
+    "di": [
+      {"channel": "overload", "property": "overload", "description": "Motor overload digital input"}
+    ],
+    "do": [
+      {"channel": "pump_running", "property": "pump_running", "description": "Pump run digital output feedback"}
+    ]
+  },
+  "sensors": {
+    "pressure": {"noise_amplitude": 0.01, "seed": 42},
+    "temperature": {"noise_amplitude": 0.1, "seed": 43},
+    "flow": {"noise_amplitude": 0.05, "seed": 44}
+  }
+}

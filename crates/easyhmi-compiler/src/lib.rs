@@ -22,7 +22,14 @@ pub fn compile_project_dir(dir: &Path) -> CompileOutput {
             return CompileOutput { ir: None, report };
         }
     };
-    let report = validate_project(&manifest, &device, &logic, &scene);
+    let mut report = validate_project(&manifest, &device, &logic, &scene);
+    let simulation = match device_model::load_simulation(dir, &manifest) {
+        Ok(value) => value,
+        Err(e) => {
+            report.error(e);
+            return CompileOutput { ir: None, report };
+        }
+    };
     if !report.valid {
         return CompileOutput { ir: None, report };
     }
@@ -45,6 +52,7 @@ pub fn compile_project_dir(dir: &Path) -> CompileOutput {
                 "height": 480
             }
         }),
+        simulation,
     };
     CompileOutput { ir: Some(ir), report }
 }
@@ -63,7 +71,10 @@ pub fn write_ir(ir: &IrProject, out: &Path) -> Result<(), String> {
 pub fn validate_project_dir(dir: &Path) -> serde_json::Value {
     match device_model::load_project(dir) {
         Ok((manifest, device, logic, scene)) => {
-            let report = validate_project(&manifest, &device, &logic, &scene);
+            let mut report = validate_project(&manifest, &device, &logic, &scene);
+            if let Err(e) = device_model::load_simulation(dir, &manifest) {
+                report.error(e);
+            }
             json!({
                 "ok": report.valid,
                 "valid": report.valid,
