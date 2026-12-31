@@ -12,12 +12,13 @@ use std::thread;
 use std::time::Duration;
 use ui::{LaunchAction, Ui, UiEvent, take_events};
 
-const GAME_PATHS: [&str; 3] = [
+const GAME_PATHS: [&str; 4] = [
     "/usr/bin/neon-snake",
     "/usr/bin/angry-birds",
     "/usr/bin/easyhmi-video",
+    "/usr/bin/pump-hmi",
 ];
-const GAME_NAMES: [&str; 3] = ["NEON SNAKE", "ANGRY BIRDS", "VIDEO PLAYER"];
+const GAME_NAMES: [&str; 4] = ["NEON SNAKE", "ANGRY BIRDS", "VIDEO PLAYER", "PUMP HMI"];
 
 fn main() {
     let timing = std::env::var_os("EASYHMI_TIMING").is_some();

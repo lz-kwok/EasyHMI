@@ -157,7 +157,7 @@ MCP_TOOLS = [
             "properties": {
                 "game": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds", "pump-hmi"], "default": "easyhmi-launcher"},
                 "state": {"type": "string", "description": "Optional state: snake 'play'; birds 'drag' or 'flying'"},
-                "view": {"type": "string", "description": "Launcher-only view: page0, page1, video (TF card video list), calendar, calculator, clock, weather, notes, music, settings, recorder, files, maps, playstore, email, contacts, phone, messages, chrome, camera, gallery, browser, wallet, translate, radio, compass, fitness"},
+                "view": {"type": "string", "description": "Launcher-only view: page0, page1, video, pump, studio, simlab, mcp, quickboot, scenarios, device, logic, fieldbus, system, docs, about, templates, projects, tests, deploy, bootlog, schemas, diagnostics (legacy mini-app views also retained)"},
                 "qa_taps": {"type": "string", "description": "Launcher-only QA input replay before snapshot, e.g. tap,113,355;tap,304,355 or swipe,700,220,100,220"},
                 "output": {"type": "string", "description": "Optional output path relative to easyhmi root"},
                 "restore_panel": {"type": "boolean", "default": True},
@@ -650,7 +650,20 @@ def tool_capture_screenshot(args):
         return {"ok": False, "error": "angry-birds state must be drag, flying or intro"}
     view = str(args.get("view") or "").strip().lower()
     qa_taps = str(args.get("qa_taps") or "").strip()
-    launcher_views = ("page0", "page1", "video", "calendar", "calculator", "clock", "weather", "notes", "music", "settings", "recorder", "files", "maps", "playstore", "email", "contacts", "phone", "messages", "chrome", "camera", "gallery", "browser", "wallet", "translate", "radio", "compass", "fitness")
+    launcher_views = (
+        "page0", "page1", "video",
+        "pump", "pumphmi", "pump-hmi", "studio", "simlab", "sim-lab", "simulator",
+        "mcp", "aimcp", "ai-mcp", "quickboot", "quick-boot", "boot", "scenarios",
+        "device", "devicemodel", "device-model", "logic", "logicir", "logic-ir", "ir",
+        "fieldbus", "system", "monitor", "docs", "doc", "about", "templates", "template",
+        "projects", "project", "tests", "test", "deploy", "bootlog", "boot-log",
+        "schemas", "schema", "diagnostics", "diag",
+        # Legacy snapshot/debug views retained for compatibility
+        "calendar", "calculator", "clock", "weather", "notes", "music", "settings",
+        "recorder", "files", "maps", "playstore", "email", "contacts", "phone",
+        "messages", "chrome", "camera", "gallery", "browser", "wallet", "translate",
+        "radio", "compass", "fitness",
+    )
     if view and game != "easyhmi-launcher":
         return {"ok": False, "error": "view is only supported for easyhmi-launcher"}
     if view and view not in launcher_views:

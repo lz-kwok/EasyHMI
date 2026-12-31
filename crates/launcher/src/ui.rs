@@ -31,6 +31,7 @@ const PAGE_COUNT: usize = 2;
 const GAME_SNAKE: usize = 0;
 const GAME_BIRDS: usize = 1;
 const GAME_VIDEO: usize = 2;
+const GAME_PUMP: usize = 3;
 
 const VIDEO_ROOT: &str = "/mnt/sdcard";
 const VIDEO_DIR: &str = "/mnt/sdcard/video";
@@ -701,7 +702,31 @@ impl Ui {
         for (i, app) in DOCK_APPS.iter().enumerate() {
             let (cx, cy) = dock_icon_center(i);
             if (x - cx).abs() <= 40 && (y - cy).abs() <= 40 {
-                self.open_app(app.kind);
+                match app.kind {
+                    AppKind::PumpHmi => {
+                        return Some(LaunchAction {
+                            index: GAME_PUMP,
+                            arg: None,
+                        });
+                    }
+                    AppKind::Snake => {
+                        return Some(LaunchAction {
+                            index: GAME_SNAKE,
+                            arg: None,
+                        });
+                    }
+                    AppKind::Birds => {
+                        return Some(LaunchAction {
+                            index: GAME_BIRDS,
+                            arg: None,
+                        });
+                    }
+                    AppKind::Video => {
+                        self.open_video_list();
+                        return None;
+                    }
+                    kind => self.open_app(kind),
+                }
                 return None;
             }
         }
@@ -720,6 +745,16 @@ impl Ui {
                                 index: GAME_BIRDS,
                                 arg: None,
                             });
+                        }
+                        AppKind::PumpHmi => {
+                            return Some(LaunchAction {
+                                index: GAME_PUMP,
+                                arg: None,
+                            });
+                        }
+                        AppKind::Video => {
+                            self.open_video_list();
+                            return None;
                         }
                         kind => self.open_app(kind),
                     }
@@ -954,6 +989,25 @@ impl Ui {
             "radio" => Some(AppKind::Radio),
             "compass" => Some(AppKind::Compass),
             "fitness" => Some(AppKind::Fitness),
+            "pump" | "pumphmi" | "pump-hmi" => Some(AppKind::PumpHmi),
+            "studio" => Some(AppKind::Studio),
+            "simlab" | "sim-lab" | "simulator" => Some(AppKind::Simulator),
+            "mcp" | "aimcp" | "ai-mcp" => Some(AppKind::Mcp),
+            "quickboot" | "quick-boot" | "boot" => Some(AppKind::QuickBoot),
+            "scenarios" => Some(AppKind::Scenarios),
+            "device" | "devicemodel" | "device-model" => Some(AppKind::DeviceModel),
+            "logic" | "logicir" | "logic-ir" | "ir" => Some(AppKind::LogicIr),
+            "fieldbus" => Some(AppKind::Fieldbus),
+            "system" | "monitor" => Some(AppKind::Monitor),
+            "docs" | "doc" => Some(AppKind::Docs),
+            "about" => Some(AppKind::About),
+            "templates" | "template" => Some(AppKind::Templates),
+            "projects" | "project" => Some(AppKind::Projects),
+            "tests" | "test" => Some(AppKind::Tests),
+            "deploy" => Some(AppKind::Deploy),
+            "bootlog" | "boot-log" => Some(AppKind::BootLog),
+            "schemas" | "schema" => Some(AppKind::Schemas),
+            "diagnostics" | "diag" => Some(AppKind::Diagnostics),
             _ => None,
         };
         if let Some(kind) = kind {
@@ -1024,7 +1078,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
         if page == 0 {
             add_label(
                 page_obj,
-                "Search apps, games & more",
+                "Search EasyHMI tools & docs",
                 &sys::lv_font_montserrat_14,
                 0x5F707C,
                 78,
@@ -1035,7 +1089,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
             );
             let temp = add_outlined(
                 page_obj,
-                "24\u{00B0}C  Sunny",
+                "RK3506G",
                 &sys::lv_font_montserrat_16,
                 0xFFFFFF,
                 584,
@@ -1047,7 +1101,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
             let _ = temp;
             add_outlined(
                 page_obj,
-                "Hefei, clear sky",
+                "EasyHMI Edge",
                 &sys::lv_font_montserrat_12,
                 0xE6F2FC,
                 584,
@@ -1074,7 +1128,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
         } else {
             add_label(
                 page_obj,
-                "Tools & widgets",
+                "Platform & tools",
                 &sys::lv_font_montserrat_16,
                 0x2F3D48,
                 78,
@@ -1085,7 +1139,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
             );
             add_outlined(
                 page_obj,
-                "Tue, Dec 29",
+                "RK3506 | Linux 6.1.99",
                 &sys::lv_font_montserrat_14,
                 0xFFFFFF,
                 600,
@@ -1095,44 +1149,44 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
                 Align::Center,
             );
 
-            // Calendar agenda widget.
+            // Boot profile widget.
             let (_, _, _, _) = CAL_WIDGET_RECT;
             add_label(
                 page_obj,
-                "29",
-                &sys::lv_font_montserrat_48,
+                "1.19s",
+                &sys::lv_font_montserrat_32,
                 0xFFFFFF,
                 20,
-                102,
+                112,
                 132,
-                56,
+                40,
                 Align::Center,
             );
             add_label(
                 page_obj,
-                "DEC",
+                "BOOT",
                 &sys::lv_font_montserrat_16,
                 0xFFC857,
                 20,
-                164,
+                158,
                 132,
                 20,
                 Align::Center,
             );
             add_label(
                 page_obj,
-                "TUESDAY",
+                "POWER-ON",
                 &sys::lv_font_montserrat_12,
                 0xD6E4F5,
                 20,
-                192,
+                186,
                 132,
                 16,
                 Align::Center,
             );
             add_label(
                 page_obj,
-                "Today's agenda",
+                "Boot profile",
                 &sys::lv_font_montserrat_16,
                 0xFFFFFF,
                 166,
@@ -1141,7 +1195,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
                 20,
                 Align::Left,
             );
-            for (i, text) in ["09:00  Standup", "14:00  Design review", "18:30  Gym"]
+            for (i, text) in ["Kernel 6.1.99", "UBI fastmap", "C boot helper"]
                 .iter()
                 .enumerate()
             {
@@ -1158,10 +1212,10 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
                 );
             }
 
-            // Weather widget.
+            // Platform stats widget.
             add_label(
                 page_obj,
-                "24\u{00B0}C",
+                "14",
                 &sys::lv_font_montserrat_40,
                 0xFFFFFF,
                 430,
@@ -1172,7 +1226,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
             );
             add_label(
                 page_obj,
-                "Sunny",
+                "MCP tools",
                 &sys::lv_font_montserrat_16,
                 0xE8F3FF,
                 432,
@@ -1183,7 +1237,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
             );
             add_label(
                 page_obj,
-                "Hefei  |  H:27\u{00B0}  L:18\u{00B0}",
+                "12 scenarios  |  8 crates",
                 &sys::lv_font_montserrat_12,
                 0xD6E9FB,
                 432,
@@ -1194,7 +1248,7 @@ unsafe fn build_home_labels(page_obj: *mut sys::lv_obj_t, page: usize) {
             );
             add_label(
                 page_obj,
-                "Feels like 26\u{00B0}",
+                "Rust + LVGL 9.6",
                 &sys::lv_font_montserrat_12,
                 0xB9D6EE,
                 432,
@@ -2171,7 +2225,7 @@ unsafe fn build_app_labels(
                     &sys::lv_font_montserrat_16,
                     sub,
                     100,
-                    304,
+                    302,
                     600,
                     20,
                     Align::Center,
@@ -2182,15 +2236,15 @@ unsafe fn build_app_labels(
                     &sys::lv_font_montserrat_14,
                     0x4E5E6D,
                     100,
-                    330,
+                    324,
                     600,
-                    48,
+                    58,
                     Align::Center,
                 );
-                sys::lv_obj_set_style_text_line_space(desc_label, 4, 0);
+                sys::lv_obj_set_style_text_line_space(desc_label, 2, 0);
                 add_label(
                     labels,
-                    "SIMULATED SYSTEM APP",
+                    "EASYHMI PROJECT MODULE",
                     &sys::lv_font_montserrat_12,
                     accent,
                     280,

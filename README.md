@@ -11,7 +11,7 @@
 
 EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目标平台为 **RK3506 + Linux + LVGL 9.6 + Rust**。它把设备能力描述、声明式场景 DSL、纯逻辑/确定性仿真、LVGL 原生运行时、PC 仿真、真机 DRM/evdev 部署、截图验证和 MCP/Agent 工具串成一条可工作的端到端链路。
 
-当前仓库已包含一个可直接开机显示的 **双页模拟 Android 桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个应用图标与天气组件，第 2 页为日历/天气小组件与 7 个工具应用并共享底部 Dock 与三键导航栏；内置 Calendar、Calculator、Clock、Weather、Notes、Music、Settings、Recorder、Files、Maps 等可交互小应用。游戏入口为桌面第 1 页的 **NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟）应用图标；第 2 页 **Video** 图标先打开 TF 卡视频文件列表（显示文件名、相对路径与大小），点击文件后启动独立视频播放器 `/usr/bin/easyhmi-video <文件路径>`，支持 H.264/MJPEG 720P30 软解 + RGA 缩放 + DRM 全屏输出（接管 DRM，播放结束返回文件列表）。并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 14 个开发和设备工具。
+当前仓库已包含一个可直接开机显示的 **双页 EasyHMI 项目桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个与当前项目功能对应的应用图标与 RK3506 设备徽标，第 2 页为 Boot Profile / MCP Tools 两个项目小组件与 7 个平台工具应用，两页共享底部 5 图标 Dock 与三键导航栏。第 1 页可直接启动 **PUMP HMI**（`/usr/bin/pump-hmi`）、**NEON SNAKE**、**ANGRY BIRDS** 与 **VIDEO**（先打开 TF 卡视频文件列表，再启动独立播放器 `/usr/bin/easyhmi-video <文件路径>`，支持 H.264/MJPEG 720P30 软解 + RGA 缩放 + DRM 全屏输出）；其余图标进入 Studio、Sim Lab、AI MCP、Quick Boot、Scenarios、Device Model、Logic IR、Fieldbus、System、Docs、About、Templates、Projects、Tests、Deploy、Boot Log、Schemas、Diagnostics 等项目模块说明页。并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 14 个开发和设备工具。
 
 ![EasyHMI 技术架构图](easyhmi-architecture.png)
 
@@ -28,7 +28,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 
 ## 功能特性
 
-- ✅ **双页模拟 Android 桌面启动器**：800×480 两页桌面，支持左右滑动切页（拖动跟手 + 190ms ease-out 回弹动画 + 首尾页阻尼）；第 1 页为状态栏/搜索栏/天气组件 + 15 个应用图标，第 2 页为日历议程/天气小组件 + 7 个工具应用，两页共享底部 5 图标 Dock 与三键导航栏；内置 Calendar（翻月/选日）、Calculator（四则运算）、Clock（表盘/世界时钟）、Weather、Notes、Music、Settings、Recorder（计时）、Files、Maps 等可交互小应用，其余标准应用进入统一模拟应用页；桌面游戏图标启动 NEON SNAKE / ANGRY BIRDS，游戏内 MENU 退出后自动回到桌面
+- ✅ **双页项目桌面启动器**：800×480 两页桌面，支持左右滑动切页（拖动跟手 + 190ms ease-out 回弹动画 + 首尾页阻尼）；第 1 页为 15 个项目功能图标（PUMP HMI、STUDIO、SIM LAB、AI MCP、NEON SNAKE、ANGRY BIRDS、VIDEO、QUICK BOOT、SCENARIOS、DEVICE MODEL、LOGIC IR、FIELDBUS、SYSTEM、DOCS、ABOUT）+ RK3506G 设备徽标；第 2 页为 Boot Profile（1.19s / Kernel 6.1.99 / UBI fastmap / C boot helper）与 MCP Tools（14 tools / 12 scenarios / 8 crates）项目小组件 + 7 个平台工具应用（TEMPLATES、SCHEMAS、PROJECTS、TESTS、DEPLOY、BOOT LOG、DIAGNOSTICS）；两页共享底部 5 图标 Dock（Pump HMI、Studio、Sim Lab、Video、Docs）与三键导航栏；旧版 Calendar/Calculator 等小应用仍保留在 `EASYHMI_VIEW` 调试快照路径中用于向后兼容
 - ✅ **视频文件列表 + 独立播放器（easyhmi-video）**：桌面点击 **Video** 先进入启动器内的视频文件列表（递归扫描 `/mnt/sdcard/video` 与 TF 卡根目录，显示文件名、相对路径、大小，每页 5 项支持翻页，空列表有提示）；点击文件后以该路径启动 `/usr/bin/easyhmi-video`，播放结束/退出后回到文件列表；播放中触摸唤出底部控制条（3 秒自动隐藏）：**Back 返回文件列表、中央按钮暂停/继续播放**，暂停时显示 `PAUSED` 徽标且画面定格，继续后音画时间线顺延不丢帧；最小 FFmpeg 6.1.2 软解（H.264/MJPEG，无 VPU）+ RGA YUV420P→BGRA8888/720P→800×450 等比缩放 + DRM 双缓冲异步 Page Flip；H.264 Baseline/Main/MJPEG 720P30 实测 0 丢帧，720P60 与 1080P 不支持（播放器拒绝 >1280×720）；当前板卡无声卡，仅视频
 - ✅ **NEON SNAKE 霓虹贪吃蛇**：滑动/方向键控制、随机障碍物、脉冲能量食物、粒子/冲击波、暂停/重开、最高分持久化
 - ✅ **ANGRY BIRDS 愤怒的小鸟**：3 关（木/冰/石结构）、拖拽弹弓 + 实时弹道预览、120Hz 固定步长物理、可破坏方块/绿猪、木屑/冰晶/石屑/粒子与冲击波、RESTART/MENU、关卡推进与失败重试
@@ -175,34 +175,27 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 ### 模拟 Android 桌面启动器（easyhmi-launcher）
 
 - 可执行文件：`/usr/bin/easyhmi-launcher`；源码：`crates/launcher`（`render.rs` 软件像素渲染、`ui.rs` 手势/屏幕状态机、`calc.rs` 计算器、`calendar.rs` 日历）
-- 双页 800×480 桌面：
-  - **第 1 页（首页）**：状态栏（9:41 / 信号 / Wi-Fi / 电池）、搜索栏 “Search apps, games & more”、天气组件（24°C Sunny · Hefei, clear sky）、15 个标准应用风格图标（Clock、Calendar、Weather、Calculator、Music、Settings、Files、Maps、Play Store、Email、Notes、Recorder、Contacts、**NEON SNAKE**、**ANGRY BIRDS**）
-  - **第 2 页（Tools & widgets）**：向左滑动进入；包含日历议程小组件（29 DEC TUESDAY + 3 条日程）、天气小组件（太阳/云 + 24°C + 高低温）、7 个工具应用（Browser、Wallet、Translate、**Video**、Radio、Compass、Fitness）
-  - 两页共享底部 5 图标 Dock（Phone、Messages、Chrome、Camera、Gallery）与三键导航栏（返回/主页/多任务）；页面指示点实时反映当前页
+- 双页 800×480 项目桌面：
+  - **第 1 页（首页）**：状态栏（9:41 / 信号 / Wi-Fi / 电池）、搜索栏 “Search EasyHMI tools & docs”、RK3506G / EasyHMI Edge 设备徽标、15 个项目图标：**PUMP HMI**（启动 `/usr/bin/pump-hmi`）、**STUDIO**、**SIM LAB**、**AI MCP**、**NEON SNAKE**、**ANGRY BIRDS**、**VIDEO**、**QUICK BOOT**、**SCENARIOS**、**DEVICE MODEL**、**LOGIC IR**、**FIELDBUS**、**SYSTEM**、**DOCS**、**ABOUT**
+  - **第 2 页（Platform & tools）**：向左滑动进入；Boot Profile 小组件（`1.19s` / `BOOT` / `POWER-ON` / Kernel 6.1.99 / UBI fastmap / C boot helper）、MCP Tools 小组件（`14` tools / `12 scenarios | 8 crates` / Rust + LVGL 9.6）、7 个平台工具应用（TEMPLATES、SCHEMAS、PROJECTS、TESTS、DEPLOY、BOOT LOG、DIAGNOSTICS）
+  - 两页共享底部 5 图标 Dock（Pump HMI、Studio、Sim Lab、Video、Docs）与三键导航栏（返回/主页/多任务）；页面指示点实时反映当前页
 - 屏幕滑动切换：在桌面任意区域左右滑动即可拖动页面，松手超过 92px 阈值翻页，带 190ms ease-out 回弹动画与首尾页阻尼；滑动过程中不触发图标点击
-- 内置小应用（点击图标进入，均带应用栏返回键与底部三键导航）：
-  - **Calendar**：2026 年 12 月月视图（周二起始、今日 29 日高亮），支持前后翻月与点选日期，底部显示完整日期与日程
-  - **Calculator**：深色 Material 风格计算器，支持 + − × ÷、百分比、正负号、退格、清除、小数与连续运算，含除零错误提示
-  - **Clock**：模拟表盘（9:41）+ 数字时间 + 世界时钟（London / New York / Tokyo）
-  - **Weather**：24°C 天气主卡、逐小时预报与 5 日预报
-  - **Notes**：三则便签双栏阅读，点击切换并高亮
-  - **Music**：专辑封面、进度条与播放/暂停切换
-  - **Settings**：设备信息卡片 + Wi-Fi / Bluetooth / Auto-rotate / Location 四个可切换开关
-  - **Recorder**：录音按钮状态切换 + 实时计时（方形停止图标）
-  - **Files**：存储占用进度条 + 5 个分类列表
-  - **Maps**：手绘合肥地图、定位针与地点卡片
-  - **其余标准应用**（Play Store、Email、Contacts、Phone、Messages、Chrome、Camera、Gallery、Browser、Wallet、Translate、Radio、Compass、Fitness）：进入统一的 Material 风格模拟应用页，展示应用大图标、名称、简介与 `SIMULATED SYSTEM APP` 标识
+- 项目模块应用（点击图标进入，带应用栏返回键与底部三键导航，统一展示项目真实能力、文档/路径与当前指标，不再使用 Phone/Email/Chrome 等占位社交应用）：
+  - **Pump HMI**：真实启动 `/usr/bin/pump-hmi` 工业 RTU 泵控制器，退出后自动回到桌面原页
+  - **Studio / Sim Lab / AI MCP**：Studio 六工作区、Modbus RTU/TCP + CAN + ADC/PWM 仿真与故障注入、14 个 MCP 工具和 12 个场景说明
+  - **Quick Boot / Boot Log / Diagnostics / Tests / Deploy**：1.19s 启动优化拆解、录制回放/覆盖率、38/38 验证套件与部署链路说明
+  - **Device Model / Logic IR / Fieldbus / Schemas / Templates / Projects**：Device/Logic/Scene/IR Schema、状态机、Modbus/CAN/DI-DO/ADC-PWM、模板与开放工程文件说明
+  - **System / Docs / About**：RK3506G + Linux 6.1.99 + Rust + LVGL 9.6 基线、项目文档索引与框架介绍
   - **Video**：打开启动器内的 **TF card videos** 文件列表（显示文件名、相对路径与大小，每页 5 项，>5 项显示 `<` / `>` 翻页）；点击文件后释放 DRM 并运行 `/usr/bin/easyhmi-video <文件路径>`；EOF/触摸退出后重新扫描并回到文件列表，列表返回键/Home 回到桌面
-- 游戏入口：点击第 1 页第三行右侧的 **NEON SNAKE** 或 **ANGRY BIRDS** 图标进入游戏；游戏内右侧 **MENU** 按钮退出并返回桌面；启动器先释放 DRM Master 再运行游戏，游戏退出后重新初始化并回到原页面
-- 内存：桌面 VmRSS ≈ 9.2–9.3 MiB（约 9,372–9,480 KiB；加入 Video 入口与页面恢复后实测）；性能负荷实测见 `docs/launcher-performance.md`
+  - **NEON SNAKE / ANGRY BIRDS**：游戏内 **MENU** 退出后自动回到桌面
+- 向后兼容：旧版 Calendar/Calculator/Clock/Weather/Notes/Music/Settings/Recorder/Files/Maps 等小应用不再出现在桌面，但仍保留在源码与 `EASYHMI_VIEW` 快照调试路径中
+- 内存：桌面 VmRSS ≈ 6.5 MiB（当前双页项目桌面实测）；性能负荷实测见 `docs/launcher-performance.md`
 
-![模拟 Android 桌面首页（easyhmi-launcher）](generated/screenshots/easyhmi-launcher.png)
+![EasyHMI 项目桌面首页（easyhmi-launcher）](generated/screenshots/easyhmi-launcher.png)
 
-![Tools & widgets 第二页](generated/screenshots/easyhmi-home-tools.png)
+![Platform & tools 第二页](generated/screenshots/easyhmi-home-tools.png)
 
-| Calendar 小应用 | Calculator 小应用 |
-| --- | --- |
-| ![Calendar 小应用](generated/screenshots/easyhmi-calendar.png) | ![Calculator 小应用](generated/screenshots/easyhmi-calculator.png) |
+![Studio 项目模块页示例](generated/screenshots/easyhmi-studio-app.png)
 
 ### 视频播放器（easyhmi-video）
 
@@ -324,8 +317,8 @@ adb shell /etc/init.d/S99easyhmi-launcher restart
 | `angry-core` 单测 | 10 passed | `docs/angry-birds.md` |
 | DRM Modeset/Dumb Buffer/PageFlip | 3286 帧 / 45s ≈ 73.0fps | `docs/hardware-validation.md` |
 | Goodix evdev 触摸 | 17 次按下 / 200 条事件，0..799 / 0..479 | `docs/hardware-validation.md` |
-| 桌面/小应用/游戏真机体验 | 双页滑动切页、桌面点击游戏图标启动、游戏内 MENU 返回桌面均通过（ADB 注入触摸验证）；Calendar / Calculator / Clock / Weather / Notes / Music / Settings / Recorder / Files / Maps 与模拟应用页通过快照脚本逐项验证 | `docs/opengame-fusion-step2.md` |
-| LVGL 快照 | `generated/screenshots/*.png` | `easyhmi-launcher` / `easyhmi-home-tools` / `easyhmi-calendar` / `easyhmi-calculator` / `neon-snake-play` / `angry-birds-drag` |
+| 桌面/项目模块/游戏真机体验 | 双页滑动切页、项目桌面图标/小组件/Studio 模块页快照通过；桌面点击游戏图标启动、游戏内 MENU 返回桌面通过；旧版小应用与模拟应用页快照兼容保留 | `generated/screenshots/easyhmi-launcher.png` / `easyhmi-home-tools.png` / `easyhmi-studio-app.png` |
+| LVGL 快照 | `generated/screenshots/*.png` | `easyhmi-launcher` / `easyhmi-home-tools` / `easyhmi-studio-app` / `easyhmi-calendar` / `easyhmi-calculator` / `neon-snake-play` / `angry-birds-drag` |
 | 启动器性能负荷 | 待机 0.60% 单核；连续滑页 28.25%/峰值 47.46%；计算器连续输入 44.82%/峰值 69.93%（约 5.3 次/秒）；冷启动就绪 0.49–0.54s；SoC 最高 45.6°C | `docs/launcher-performance.md` |
 | 视频播放（720P30） | H.264 Baseline/Main、MJPEG、High 4Mbps 均 0 丢帧；720P60/1080P 不支持；播放器接管 DRM 并在 EOF 后恢复桌面第 2 页（连续两次验证） | `docs/video-playback.md` |
 | 运行内存 | 桌面 VmRSS 约 9.2–9.3 MiB（9,372–9,480 KiB，单线程）；视频播放 RSS 20–27MB（2 线程）；游戏约 6.7–7.5MB | `adb shell` `/proc/<pid>/status` |

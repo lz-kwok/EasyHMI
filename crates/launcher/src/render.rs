@@ -17,6 +17,31 @@ pub const DOCK_ICON: i32 = 56;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppKind {
+    // Project desktop apps
+    PumpHmi,
+    Studio,
+    Simulator,
+    Mcp,
+    QuickBoot,
+    Scenarios,
+    DeviceModel,
+    LogicIr,
+    Fieldbus,
+    Monitor,
+    Docs,
+    About,
+    Templates,
+    Projects,
+    Tests,
+    Deploy,
+    BootLog,
+    Schemas,
+    Diagnostics,
+    // Real launch apps
+    Snake,
+    Birds,
+    Video,
+    // Legacy/debug mini apps retained for EASYHMI_VIEW snapshot compatibility
     Clock,
     Calendar,
     Weather,
@@ -30,8 +55,6 @@ pub enum AppKind {
     Notes,
     Recorder,
     Contacts,
-    Snake,
-    Birds,
     Phone,
     Messages,
     Chrome,
@@ -40,7 +63,6 @@ pub enum AppKind {
     Browser,
     Wallet,
     Translate,
-    Video,
     Radio,
     Compass,
     Fitness,
@@ -53,125 +75,44 @@ pub struct AppDef {
 }
 
 pub const GRID_APPS: [AppDef; 15] = [
-    AppDef {
-        name: "Clock",
-        kind: AppKind::Clock,
-    },
-    AppDef {
-        name: "Calendar",
-        kind: AppKind::Calendar,
-    },
-    AppDef {
-        name: "Weather",
-        kind: AppKind::Weather,
-    },
-    AppDef {
-        name: "Calculator",
-        kind: AppKind::Calculator,
-    },
-    AppDef {
-        name: "Music",
-        kind: AppKind::Music,
-    },
-    AppDef {
-        name: "Settings",
-        kind: AppKind::Settings,
-    },
-    AppDef {
-        name: "Files",
-        kind: AppKind::Files,
-    },
-    AppDef {
-        name: "Maps",
-        kind: AppKind::Maps,
-    },
-    AppDef {
-        name: "Play Store",
-        kind: AppKind::PlayStore,
-    },
-    AppDef {
-        name: "Email",
-        kind: AppKind::Email,
-    },
-    AppDef {
-        name: "Notes",
-        kind: AppKind::Notes,
-    },
-    AppDef {
-        name: "Recorder",
-        kind: AppKind::Recorder,
-    },
-    AppDef {
-        name: "Contacts",
-        kind: AppKind::Contacts,
-    },
-    AppDef {
-        name: "NEON SNAKE",
-        kind: AppKind::Snake,
-    },
-    AppDef {
-        name: "ANGRY BIRDS",
-        kind: AppKind::Birds,
-    },
+    AppDef { name: "PUMP HMI", kind: AppKind::PumpHmi },
+    AppDef { name: "STUDIO", kind: AppKind::Studio },
+    AppDef { name: "SIM LAB", kind: AppKind::Simulator },
+    AppDef { name: "AI MCP", kind: AppKind::Mcp },
+    AppDef { name: "NEON SNAKE", kind: AppKind::Snake },
+    AppDef { name: "ANGRY BIRDS", kind: AppKind::Birds },
+    AppDef { name: "VIDEO", kind: AppKind::Video },
+    AppDef { name: "QUICK BOOT", kind: AppKind::QuickBoot },
+    AppDef { name: "SCENARIOS", kind: AppKind::Scenarios },
+    AppDef { name: "DEVICE MODEL", kind: AppKind::DeviceModel },
+    AppDef { name: "LOGIC IR", kind: AppKind::LogicIr },
+    AppDef { name: "FIELDBUS", kind: AppKind::Fieldbus },
+    AppDef { name: "SYSTEM", kind: AppKind::Monitor },
+    AppDef { name: "DOCS", kind: AppKind::Docs },
+    AppDef { name: "ABOUT", kind: AppKind::About },
 ];
 
 pub const DOCK_APPS: [AppDef; 5] = [
-    AppDef {
-        name: "Phone",
-        kind: AppKind::Phone,
-    },
-    AppDef {
-        name: "Messages",
-        kind: AppKind::Messages,
-    },
-    AppDef {
-        name: "Chrome",
-        kind: AppKind::Chrome,
-    },
-    AppDef {
-        name: "Camera",
-        kind: AppKind::Camera,
-    },
-    AppDef {
-        name: "Gallery",
-        kind: AppKind::Gallery,
-    },
+    AppDef { name: "Pump HMI", kind: AppKind::PumpHmi },
+    AppDef { name: "Studio", kind: AppKind::Studio },
+    AppDef { name: "Sim Lab", kind: AppKind::Simulator },
+    AppDef { name: "Video", kind: AppKind::Video },
+    AppDef { name: "Docs", kind: AppKind::Docs },
 ];
 
 pub const CAL_WIDGET_RECT: (i32, i32, i32, i32) = (20, 86, 304, 164);
 pub const WEATHER_WIDGET_RECT: (i32, i32, i32, i32) = (324, 86, 304, 164);
 
-/// Apps shown on the second home page ("Tools & widgets").
-/// Browser and Wallet occupy column 4 rows 0-1; the other five fill row 2.
+/// Apps shown on the second home page ("Platform & tools").
+/// Templates/Schemas occupy column 4 rows 0-1; the other five fill row 2.
 pub const TOOLS_APPS: [AppDef; 7] = [
-    AppDef {
-        name: "Browser",
-        kind: AppKind::Browser,
-    },
-    AppDef {
-        name: "Wallet",
-        kind: AppKind::Wallet,
-    },
-    AppDef {
-        name: "Translate",
-        kind: AppKind::Translate,
-    },
-    AppDef {
-        name: "Video",
-        kind: AppKind::Video,
-    },
-    AppDef {
-        name: "Radio",
-        kind: AppKind::Radio,
-    },
-    AppDef {
-        name: "Compass",
-        kind: AppKind::Compass,
-    },
-    AppDef {
-        name: "Fitness",
-        kind: AppKind::Fitness,
-    },
+    AppDef { name: "TEMPLATES", kind: AppKind::Templates },
+    AppDef { name: "SCHEMAS", kind: AppKind::Schemas },
+    AppDef { name: "PROJECTS", kind: AppKind::Projects },
+    AppDef { name: "TESTS", kind: AppKind::Tests },
+    AppDef { name: "DEPLOY", kind: AppKind::Deploy },
+    AppDef { name: "BOOT LOG", kind: AppKind::BootLog },
+    AppDef { name: "DIAGNOSTICS", kind: AppKind::Diagnostics },
 ];
 
 pub fn cell_center(col: i32, row: i32) -> (i32, i32) {
@@ -869,8 +810,36 @@ fn draw_weather_widget_bg(buf: &mut [u32]) {
         0xFFFFFF,
         16,
     );
-    draw_sun(buf, w, h, x as f32 + 58.0, y as f32 + 76.0, 20.0);
-    draw_cloud(buf, w, h, x as f32 + 46.0, y as f32 + 92.0, 25.0);
+    draw_chip_glyph(buf, w, h, x as f32 + 58.0, y as f32 + 80.0, 29.0);
+}
+
+fn draw_chip_glyph(buf: &mut [u32], w: i32, h: i32, cx: f32, cy: f32, size: f32) {
+    let half = size * 0.5;
+    let body = size * 0.68;
+    let white = 0xEAF7FFu32;
+    for i in 0..4 {
+        let off = -half * 0.62 + i as f32 * half * 0.42;
+        let pin = size * 0.17;
+        draw_line_thick(buf, w, h, cx + off, cy - half, cx + off, cy - half - pin, size * 0.075, white, 235);
+        draw_line_thick(buf, w, h, cx + off, cy + half, cx + off, cy + half + pin, size * 0.075, white, 235);
+        draw_line_thick(buf, w, h, cx - half, cy + off, cx - half - pin, cy + off, size * 0.075, white, 235);
+        draw_line_thick(buf, w, h, cx + half, cy + off, cx + half + pin, cy + off, size * 0.075, white, 235);
+    }
+    fill_round_rect(buf, w, h, cx - body * 0.5, cy - body * 0.5, body, body, size * 0.13, 0xF7FCFF, 0xD9EEFF, 250);
+    fill_round_rect(
+        buf, w, h,
+        cx - body * 0.24, cy - body * 0.24,
+        body * 0.48, body * 0.48,
+        size * 0.07,
+        0x1E88E5, 0x1565C0, 255,
+    );
+    fill_round_rect(
+        buf, w, h,
+        cx - body * 0.12, cy - body * 0.12,
+        body * 0.24, body * 0.24,
+        size * 0.035,
+        0x9BE7FF, 0x38BDF8, 255,
+    );
 }
 
 static HOME_PAGE0_ZLIB: &[u8] = include_bytes!("home_page0.z");
@@ -910,9 +879,8 @@ pub fn render_home_page(buf: &mut [u32], page: usize) {
 
     if page == 0 {
         draw_search_pill(buf);
-        // Compact weather badge (text is painted by LVGL).
-        draw_sun(buf, w, h, 560.0, 46.0, 10.0);
-        draw_cloud(buf, w, h, 553.0, 56.0, 12.0);
+        // Compact SoC/device badge (text is painted by LVGL).
+        draw_chip_glyph(buf, w, h, 559.0, 49.0, 16.0);
         for (i, app) in GRID_APPS.iter().enumerate() {
             let (cx, cy) = grid_icon_center(i);
             draw_icon(buf, w, h, cx, cy, GRID_ICON, app.kind);
@@ -1135,6 +1103,25 @@ fn draw_icon(buf: &mut [u32], w: i32, h: i32, cx: i32, cy: i32, size: i32, kind:
     );
     // Tile gradient.
     let (top, bottom) = match kind {
+        AppKind::PumpHmi => (0x2E9BF0, 0x0B4FA8),
+        AppKind::Studio => (0x9B7BF7, 0x4F46E5),
+        AppKind::Simulator => (0x34D8C0, 0x0F766E),
+        AppKind::Mcp => (0xC084FC, 0x7C3AED),
+        AppKind::QuickBoot => (0xFCD34D, 0xD97706),
+        AppKind::Scenarios => (0x5CCBF5, 0x0369A1),
+        AppKind::DeviceModel => (0x7FB2FF, 0x1E40AF),
+        AppKind::LogicIr => (0x4ADE9D, 0x047857),
+        AppKind::Fieldbus => (0xFDAA5A, 0xC2410C),
+        AppKind::Monitor => (0x7C8EA6, 0x1E293B),
+        AppKind::Docs => (0x7CC0FF, 0x1D4ED8),
+        AppKind::About => (0x8BD9FA, 0x0284C7),
+        AppKind::Templates => (0x4CDBF2, 0x0E7490),
+        AppKind::Projects => (0xF8B74A, 0xB45309),
+        AppKind::Tests => (0x6FE898, 0x15803D),
+        AppKind::Deploy => (0xF99090, 0xB91C1C),
+        AppKind::BootLog => (0x64748B, 0x0F172A),
+        AppKind::Schemas => (0xD0A2FF, 0x7E22CE),
+        AppKind::Diagnostics => (0xFD8FA2, 0xBE123C),
         AppKind::Phone => (0x53E07A, 0x1BA94C),
         AppKind::Messages => (0x6BB8FF, 0x1976D2),
         AppKind::Chrome => (0xFFFFFF, 0xE8EEF2),
@@ -1195,7 +1182,180 @@ fn draw_icon(buf: &mut [u32], w: i32, h: i32, cx: i32, cy: i32, size: i32, kind:
 
 fn draw_symbol(buf: &mut [u32], w: i32, h: i32, cx: f32, cy: f32, s: f32, kind: AppKind) {
     let u = s / 64.0;
+    let white = 0xF7FCFFu32;
     match kind {
+        AppKind::PumpHmi => {
+            fill_ring(buf, w, h, cx - 1.0 * u, cy + 1.0 * u, 18.0 * u, 12.5 * u, white, 255);
+            fill_circle(buf, w, h, cx - 1.0 * u, cy + 1.0 * u, 4.5 * u, white, 255);
+            for k in 0..3 {
+                let ang = k as f32 * std::f32::consts::TAU / 3.0;
+                let (sx, sy) = ang.sin_cos();
+                draw_line_thick(
+                    buf, w, h,
+                    cx - 1.0 * u + sx * 4.5 * u,
+                    cy + 1.0 * u + sy * 4.5 * u,
+                    cx - 1.0 * u + sx * 15.5 * u,
+                    cy + 1.0 * u + sy * 15.5 * u,
+                    3.0 * u, white, 255,
+                );
+            }
+            draw_line_thick(buf, w, h, cx + 17.0 * u, cy + 1.0 * u, cx + 25.0 * u, cy + 1.0 * u, 5.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 22.0 * u, cy - 5.0 * u, cx + 22.0 * u, cy - 13.0 * u, 4.0 * u, white, 255);
+        }
+        AppKind::Studio => {
+            fill_round_rect(buf, w, h, cx - 20.0 * u, cy - 17.0 * u, 40.0 * u, 34.0 * u, 6.0 * u, white, white, 255);
+            let panes = [
+                (cx - 15.0 * u, cy - 12.0 * u, 0x7C5CE6),
+                (cx + 1.0 * u, cy - 12.0 * u, 0x38BDF8),
+                (cx - 15.0 * u, cy + 1.0 * u, 0x22D3EE),
+                (cx + 1.0 * u, cy + 1.0 * u, 0xF59E0B),
+            ];
+            for (px, py, c) in panes {
+                fill_round_rect(buf, w, h, px, py, 14.0 * u, 11.0 * u, 2.5 * u, c, c, 255);
+            }
+        }
+        AppKind::Simulator => {
+            fill_round_rect(buf, w, h, cx - 21.0 * u, cy - 17.0 * u, 42.0 * u, 34.0 * u, 6.0 * u, white, white, 255);
+            fill_triangle(
+                buf, w, h,
+                (cx - 7.0 * u, cy - 9.0 * u),
+                (cx - 7.0 * u, cy + 9.0 * u),
+                (cx + 10.0 * u, cy),
+                0x0F766E, 255,
+            );
+        }
+        AppKind::Mcp => {
+            let nodes = [(cx - 14.0 * u, cy + 12.0 * u), (cx + 14.0 * u, cy + 12.0 * u), (cx, cy - 14.0 * u)];
+            for i in 0..3 {
+                let (x1, y1) = nodes[i];
+                let (x2, y2) = nodes[(i + 1) % 3];
+                draw_line_thick(buf, w, h, x1, y1, x2, y2, 3.0 * u, white, 220);
+            }
+            for (x, y) in nodes {
+                fill_circle(buf, w, h, x, y, 6.5 * u, white, 255);
+            }
+            fill_circle(buf, w, h, cx, cy, 3.0 * u, 0x7C3AED, 255);
+        }
+        AppKind::QuickBoot => {
+            fill_triangle(
+                buf, w, h,
+                (cx + 4.0 * u, cy - 23.0 * u),
+                (cx - 14.0 * u, cy + 3.0 * u),
+                (cx - 1.0 * u, cy + 3.0 * u),
+                white, 255,
+            );
+            fill_triangle(
+                buf, w, h,
+                (cx - 4.0 * u, cy + 23.0 * u),
+                (cx + 14.0 * u, cy - 3.0 * u),
+                (cx + 1.0 * u, cy - 3.0 * u),
+                white, 255,
+            );
+        }
+        AppKind::Scenarios => {
+            for i in 0..3 {
+                let y = cy - 15.0 * u + i as f32 * 13.0 * u;
+                fill_circle(buf, w, h, cx - 16.0 * u, y + 2.0 * u, 3.2 * u, white, 255);
+                fill_round_rect(buf, w, h, cx - 8.0 * u, y, 24.0 * u - i as f32 * 3.0 * u, 4.2 * u, 2.1 * u, white, white, 235);
+            }
+            draw_line_thick(buf, w, h, cx - 18.0 * u, cy - 21.0 * u, cx - 18.0 * u, cy + 20.0 * u, 2.0 * u, white, 160);
+        }
+        AppKind::DeviceModel => {
+            for i in 0..4 {
+                let off = -12.0 * u + i as f32 * 8.0 * u;
+                draw_line_thick(buf, w, h, cx + off, cy - 21.0 * u, cx + off, cy - 16.0 * u, 2.6 * u, white, 255);
+                draw_line_thick(buf, w, h, cx + off, cy + 16.0 * u, cx + off, cy + 21.0 * u, 2.6 * u, white, 255);
+                draw_line_thick(buf, w, h, cx - 21.0 * u, cy + off, cx - 16.0 * u, cy + off, 2.6 * u, white, 255);
+                draw_line_thick(buf, w, h, cx + 16.0 * u, cy + off, cx + 21.0 * u, cy + off, 2.6 * u, white, 255);
+            }
+            fill_round_rect(buf, w, h, cx - 15.0 * u, cy - 15.0 * u, 30.0 * u, 30.0 * u, 5.0 * u, white, white, 255);
+            fill_round_rect(buf, w, h, cx - 8.0 * u, cy - 8.0 * u, 16.0 * u, 16.0 * u, 3.0 * u, 0x1E40AF, 0x1E40AF, 255);
+        }
+        AppKind::LogicIr => {
+            fill_round_rect(buf, w, h, cx - 23.0 * u, cy - 14.0 * u, 22.0 * u, 16.0 * u, 4.0 * u, white, white, 255);
+            fill_round_rect(buf, w, h, cx + 1.0 * u, cy - 2.0 * u, 22.0 * u, 16.0 * u, 4.0 * u, white, white, 255);
+            draw_line_thick(buf, w, h, cx - 1.0 * u, cy - 6.0 * u, cx + 10.0 * u, cy - 6.0 * u, 2.8 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 10.0 * u, cy - 6.0 * u, cx + 4.0 * u, cy + 6.0 * u, 2.8 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 15.0 * u, cy - 6.0 * u, cx - 7.0 * u, cy - 6.0 * u, 2.4 * u, 0x047857, 255);
+        }
+        AppKind::Fieldbus => {
+            draw_line_thick(buf, w, h, cx - 22.0 * u, cy + 9.0 * u, cx - 12.0 * u, cy - 9.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 12.0 * u, cy - 9.0 * u, cx - 2.0 * u, cy + 9.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 2.0 * u, cy + 9.0 * u, cx + 8.0 * u, cy - 9.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 8.0 * u, cy - 9.0 * u, cx + 18.0 * u, cy + 9.0 * u, 4.0 * u, white, 255);
+            fill_circle(buf, w, h, cx - 22.0 * u, cy + 9.0 * u, 3.8 * u, white, 255);
+            fill_circle(buf, w, h, cx + 18.0 * u, cy + 9.0 * u, 3.8 * u, white, 255);
+        }
+        AppKind::Monitor => {
+            let bars = [(cx - 16.0 * u, 12.0 * u), (cx - 5.0 * u, 24.0 * u), (cx + 6.0 * u, 17.0 * u), (cx + 17.0 * u, 29.0 * u)];
+            for (bx, bh) in bars {
+                fill_round_rect(buf, w, h, bx - 3.0 * u, cy + 15.0 * u - bh, 6.0 * u, bh, 2.0 * u, white, white, 255);
+            }
+            draw_line_thick(buf, w, h, cx - 22.0 * u, cy + 17.0 * u, cx + 22.0 * u, cy + 17.0 * u, 2.4 * u, white, 200);
+        }
+        AppKind::Docs => {
+            fill_round_rect(buf, w, h, cx - 16.0 * u, cy - 22.0 * u, 32.0 * u, 44.0 * u, 4.0 * u, white, white, 255);
+            for i in 0..4 {
+                let wlen = if i == 3 { 14.0 } else { 20.0 };
+                fill_round_rect(buf, w, h, cx - 10.0 * u, cy - 13.0 * u + i as f32 * 8.0 * u, wlen * u, 2.8 * u, 1.4 * u, 0x1D4ED8, 0x1D4ED8, 230);
+            }
+        }
+        AppKind::About => {
+            fill_ring(buf, w, h, cx, cy, 21.0 * u, 16.0 * u, white, 255);
+            fill_circle(buf, w, h, cx, cy - 10.0 * u, 3.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx, cy - 3.0 * u, cx, cy + 11.0 * u, 4.5 * u, white, 255);
+        }
+        AppKind::Templates => {
+            fill_round_rect(buf, w, h, cx - 13.0 * u, cy - 20.0 * u, 32.0 * u, 38.0 * u, 4.0 * u, white, white, 160);
+            fill_round_rect(buf, w, h, cx - 19.0 * u, cy - 14.0 * u, 32.0 * u, 38.0 * u, 4.0 * u, white, white, 255);
+            for i in 0..3 {
+                fill_round_rect(buf, w, h, cx - 14.0 * u, cy - 7.0 * u + i as f32 * 7.0 * u, 18.0 * u, 2.6 * u, 1.3 * u, 0x0E7490, 0x0E7490, 220);
+            }
+        }
+        AppKind::Projects => {
+            fill_round_rect(buf, w, h, cx - 22.0 * u, cy - 11.0 * u, 16.0 * u, 8.0 * u, 2.5 * u, white, white, 255);
+            fill_round_rect(buf, w, h, cx - 22.0 * u, cy - 8.0 * u, 44.0 * u, 27.0 * u, 4.0 * u, white, white, 255);
+            fill_round_rect(buf, w, h, cx - 18.0 * u, cy - 4.0 * u, 36.0 * u, 3.0 * u, 1.5 * u, 0xF59E0B, 0xF59E0B, 230);
+        }
+        AppKind::Tests => {
+            draw_line_thick(buf, w, h, cx - 19.0 * u, cy + 1.0 * u, cx - 6.0 * u, cy + 14.0 * u, 6.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 6.0 * u, cy + 14.0 * u, cx + 21.0 * u, cy - 16.0 * u, 6.0 * u, white, 255);
+        }
+        AppKind::Deploy => {
+            draw_line_thick(buf, w, h, cx, cy + 20.0 * u, cx, cy - 15.0 * u, 5.0 * u, white, 255);
+            fill_triangle(
+                buf, w, h,
+                (cx, cy - 23.0 * u),
+                (cx - 15.0 * u, cy - 6.0 * u),
+                (cx + 15.0 * u, cy - 6.0 * u),
+                white, 255,
+            );
+            draw_line_thick(buf, w, h, cx - 21.0 * u, cy + 22.0 * u, cx + 21.0 * u, cy + 22.0 * u, 4.0 * u, white, 220);
+        }
+        AppKind::BootLog => {
+            fill_round_rect(buf, w, h, cx - 22.0 * u, cy - 17.0 * u, 44.0 * u, 34.0 * u, 5.0 * u, white, white, 255);
+            for i in 0..3 {
+                let y = cy - 9.0 * u + i as f32 * 9.0 * u;
+                fill_circle(buf, w, h, cx - 14.0 * u, y, 2.0 * u, 0x0F172A, 230);
+                fill_round_rect(buf, w, h, cx - 8.0 * u, y - 1.3 * u, 20.0 * u, 2.6 * u, 1.3 * u, 0x0F172A, 0x0F172A, 200);
+            }
+        }
+        AppKind::Schemas => {
+            draw_line_thick(buf, w, h, cx - 11.0 * u, cy - 21.0 * u, cx - 22.0 * u, cy - 13.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 22.0 * u, cy - 13.0 * u, cx - 22.0 * u, cy + 13.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 22.0 * u, cy + 13.0 * u, cx - 11.0 * u, cy + 21.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 11.0 * u, cy - 21.0 * u, cx + 22.0 * u, cy - 13.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 22.0 * u, cy - 13.0 * u, cx + 22.0 * u, cy + 13.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 22.0 * u, cy + 13.0 * u, cx + 11.0 * u, cy + 21.0 * u, 4.0 * u, white, 255);
+            fill_circle(buf, w, h, cx, cy, 4.0 * u, white, 255);
+        }
+        AppKind::Diagnostics => {
+            draw_line_thick(buf, w, h, cx - 23.0 * u, cy, cx - 11.0 * u, cy, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 11.0 * u, cy, cx - 4.0 * u, cy - 15.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx - 4.0 * u, cy - 15.0 * u, cx + 5.0 * u, cy + 14.0 * u, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 5.0 * u, cy + 14.0 * u, cx + 12.0 * u, cy, 4.0 * u, white, 255);
+            draw_line_thick(buf, w, h, cx + 12.0 * u, cy, cx + 23.0 * u, cy, 4.0 * u, white, 255);
+        }
         AppKind::Phone => {
             // Handset diagonal silhouette with ear/mouth pieces.
             let white = 0xF7FCF8;
@@ -2729,6 +2889,25 @@ pub fn is_dark_app(kind: AppKind) -> bool {
 
 pub fn app_title(kind: AppKind) -> &'static str {
     match kind {
+        AppKind::PumpHmi => "Pump HMI",
+        AppKind::Studio => "Studio",
+        AppKind::Simulator => "Sim Lab",
+        AppKind::Mcp => "AI MCP",
+        AppKind::QuickBoot => "Quick Boot",
+        AppKind::Scenarios => "Scenarios",
+        AppKind::DeviceModel => "Device Model",
+        AppKind::LogicIr => "Logic + IR",
+        AppKind::Fieldbus => "Fieldbus",
+        AppKind::Monitor => "System",
+        AppKind::Docs => "Docs",
+        AppKind::About => "About",
+        AppKind::Templates => "Templates",
+        AppKind::Projects => "Projects",
+        AppKind::Tests => "Tests",
+        AppKind::Deploy => "Deploy",
+        AppKind::BootLog => "Boot Log",
+        AppKind::Schemas => "Schemas",
+        AppKind::Diagnostics => "Diagnostics",
         AppKind::Clock => "Clock",
         AppKind::Calendar => "Calendar",
         AppKind::Weather => "Weather",
@@ -2763,6 +2942,158 @@ pub fn app_title(kind: AppKind) -> &'static str {
 /// system apps that have no dedicated mini app implementation.
 pub fn generic_app_text(kind: AppKind) -> (&'static str, &'static str, &'static str, u32) {
     match kind {
+        AppKind::PumpHmi => (
+            "Pump Controller HMI",
+            "PumpRTU-100  |  IR + Runtime Core + LVGL",
+            "Pressure / temperature / flow, start & stop,
+latched over-pressure and overload alarms.
+Tap to launch /usr/bin/pump-hmi",
+            0x0B4FA8,
+        ),
+        AppKind::Studio => (
+            "EasyHMI Studio MVP",
+            "6 workspaces  |  open JSON projects",
+            "Project / Device / Scene / Logic /
+Simulator / Deploy on the host at :8787.
+Templates, cascaded rename and validation gate.",
+            0x4F46E5,
+        ),
+        AppKind::Simulator => (
+            "Deterministic Sim Lab",
+            "Modbus RTU/TCP  |  CAN  |  ADC/PWM",
+            "Fault injection: timeout, CRC, packet loss,
+offline, bus-off, sensor noise and watchdog.
+12 scenarios with record / replay diff.",
+            0x0F766E,
+        ),
+        AppKind::Mcp => (
+            "EasyHMI MCP + AI",
+            "14 agent tools  |  validate -> deploy",
+            "validate_project | compile_project
+run_behavior_sim | run_replay_test
+capture_screenshot | deploy_device",
+            0x7C3AED,
+        ),
+        AppKind::QuickBoot => (
+            "Fast Boot",
+            "10.1s -> 1.19s power-on to display",
+            "Quiet bootargs, UBI fastmap, pre-rendered
+page0 asset and C boot helper.
+Kernel 6.1.99 on RK3506.",
+            0xD97706,
+        ),
+        AppKind::Scenarios => (
+            "Verification Scenarios",
+            "12 deterministic project cases",
+            "Start/stop, alarms, Modbus RTU/TCP faults,
+CAN bus-off, ADC/PWM, sensor noise,
+watchdog restart and PC/board replay.",
+            0x0369A1,
+        ),
+        AppKind::DeviceModel => (
+            "Device Model v1",
+            "Properties | Commands | Alarms | Protocols",
+            "Hardware-neutral semantic model:
+pressure / temperature / flow / DI-DO,
+Modbus RTU/TCP, CAN, constraints and diagnostics.",
+            0x1E40AF,
+        ),
+        AppKind::LogicIr => (
+            "Logic Model + IR v1",
+            "State machine -> platform-independent IR",
+            "Timed transitions, command timeouts,
+alarm latch/ack/reset and event actions.
+Shared by PC simulator and RK3506 runtime.",
+            0x047857,
+        ),
+        AppKind::Fieldbus => (
+            "Fieldbus & I/O Lab",
+            "Modbus RTU/TCP | CAN | DI/DO | ADC/PWM",
+            "Holding registers & coils with scaling,
+CAN frames, local DI/DO channels,
+ADC raw counts and PWM duty readback.",
+            0xC2410C,
+        ),
+        AppKind::Monitor => (
+            "System Monitor",
+            "RK3506G  |  800x480 DRM / evdev",
+            "Linux 6.1.99  |  Buildroot 2024.02
+Rust + LVGL 9.6.1  |  ADB / Wi-Fi / Ethernet / CAN
+Pump HMI VmRSS about 5.3 MiB",
+            0x1E293B,
+        ),
+        AppKind::Docs => (
+            "Project Docs",
+            "Stage 1 / 2 / 3 evidence",
+            "docs/vertical-slice-rtu.md
+docs/stage2-simulation.md
+docs/studio-mvp.md  |  docs/boot-optimization.md",
+            0x1D4ED8,
+        ),
+        AppKind::About => (
+            "EasyHMI",
+            "AI-Native HMI framework",
+            "RK3506 + Linux + Rust + LVGL 9.6.
+Device model, IR compiler, deterministic sim,
+Studio MVP, MCP toolchain and fast boot.",
+            0x0284C7,
+        ),
+        AppKind::Templates => (
+            "Project Templates",
+            "templates/pump_rtu",
+            "Reusable industrial RTU pump project:
+Device, Logic, Scene, Simulation and
+12 deterministic scenarios. Copy in Studio.",
+            0x0E7490,
+        ),
+        AppKind::Projects => (
+            "Open Projects",
+            "examples/pump_rtu  |  projects/pump_demo",
+            "Plain JSON files readable by Studio, CLI,
+MCP and AI agents.
+Compile to generated/ir.json (AOT).",
+            0xB45309,
+        ),
+        AppKind::Tests => (
+            "Verification",
+            "Rust 16 tests  |  MCP suite 38/38",
+            "Core, project replay, protocol reports,
+PC/RK3506 conformance, 12/12 board
+recording replay and hardware checks.",
+            0x15803D,
+        ),
+        AppKind::Deploy => (
+            "Deploy Pipeline",
+            "Validate -> Compile IR -> Deploy",
+            "Cross-build pump-hmi for armv7,
+push via ADB, verify process / log / memory,
+then restore the EasyHMI desktop.",
+            0xB91C1C,
+        ),
+        AppKind::BootLog => (
+            "Boot Optimizer",
+            "Log-driven boot profile",
+            "Kernel 0.86s + init/UI 0.33s ~ 1.19s.
+Removed blocking services, quiet printk,
+UBI fastmap and compact boot assets.",
+            0x0F172A,
+        ),
+        AppKind::Schemas => (
+            "Schema Contracts",
+            "device-model | logic-model | scene | IR v1",
+            "JSON Schema Draft 2020-12 plus simulation
+config, recording and report schemas.
+Stable contracts between tools and runtimes.",
+            0x7E22CE,
+        ),
+        AppKind::Diagnostics => (
+            "Diagnostics & Replay",
+            "Fault injection + deterministic replay",
+            "Record runtime inputs and events, replay on
+PC or from RK3506 capture, diff by JSON path
+and measure transition/alarm coverage.",
+            0xBE123C,
+        ),
         AppKind::PlayStore => (
             "Play Store",
             "App store preview",
