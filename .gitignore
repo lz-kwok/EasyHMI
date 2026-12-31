@@ -7,3 +7,6 @@ __pycache__/
 *.log
 .DS_Store
 /qiaohuanxin-*.mp4
+
+# Local project memory (mem0-memory)
+/.mem0/
