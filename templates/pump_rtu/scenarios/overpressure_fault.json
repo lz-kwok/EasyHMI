@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "id": "overpressure_fault",
+  "description": "Start pump, trigger over-pressure latched alarm, acknowledge and reset",
+  "steps": [
+    {"at_ms": 0, "action": "command", "name": "start", "expect": "accepted"},
+    {"at_ms": 400, "action": "expect_state", "value": "running"},
+    {"at_ms": 450, "action": "set_property", "name": "pressure", "value": 1.7},
+    {"at_ms": 450, "action": "expect_state", "value": "fault"},
+    {"at_ms": 450, "action": "expect_alarm", "name": "over_pressure", "active": true},
+    {"at_ms": 450, "action": "expect_property", "name": "pump_running", "value": false},
+    {"at_ms": 460, "action": "command", "name": "acknowledge_alarm", "expect": "accepted"},
+    {"at_ms": 500, "action": "set_property", "name": "pressure", "value": 0.8},
+    {"at_ms": 500, "action": "expect_alarm", "name": "over_pressure", "active": false},
+    {"at_ms": 520, "action": "command", "name": "reset_fault", "expect": "accepted"},
+    {"at_ms": 520, "action": "expect_state", "value": "stopped"}
+  ]
+}

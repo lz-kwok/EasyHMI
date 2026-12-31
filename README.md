@@ -38,6 +38,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 - ✅ **设备语义模型与 IR**：`device-model-v1` / `logic-model-v1` / `scene-v1` / `ir-v1` Schema，`device-model` / `easyhmi-ir` / `easyhmi-compiler` / `easyhmi-runtime-core` / `easyhmi-sim`，PC 与 RK3506 共享同一运行核心
 - ✅ **工业 RTU 垂直切片**：`examples/pump_rtu` 泵控制器工程（设备模型、状态机逻辑、场景、启动停止、超压、参数越界、通信丢失、报警恢复场景），PC 仿真回放与 RK3506 真机 `pump-hmi` 均通过
 - ✅ **阶段 2 确定性仿真**：Modbus RTU/TCP + 本地 DI/DO + CAN + ADC/PWM 虚拟适配、超时/丢包/CRC/连接拒绝/离线/总线关闭/传感器噪声/看门狗重启故障注入、录制/回放差异定位、真机采集回放与覆盖率报告，详见 `docs/stage2-simulation.md`
+- ✅ **Studio MVP**：零依赖本地 Web 工程工作流（Project / Device / Scene / Logic / Simulator / Deploy）、模板新建工程、属性级联重命名、校验/编译/仿真/真机部署与恢复桌面，详见 `docs/studio-mvp.md`
 - ✅ **easyhmi-mcp 工具链**：设备能力、组件列表、场景校验/检查/生成、交叉构建、确定性仿真、ADB 快照、硬件测试、一键部署
 - ✅ **Agent Skill**：`easyhmi-game`（参考 OpenGame 工作流，包含 brief / 3C / Game Feel / 风格 / 验证门禁 / RK3506 目标说明）
 - ✅ **硬件验证**：DRM connector `DPI-1` 800×480@73.09Hz、Dumb Buffer/Page Flip 3286 帧 @73fps、Goodix 触摸 17 次按下/200 条事件
@@ -342,6 +343,9 @@ easyhmi/
 │   └── launcher/                    # 模拟 Android 桌面 + 内置小应用（render/ui/calc/calendar/main）
 ├── native/video-player/             # 独立视频播放器（FFmpeg 软解 + RGA + DRM）
 ├── examples/pump_rtu/              # 工业 RTU 泵控制器垂直切片工程
+├── templates/pump_rtu/              # 可复制行业设备工程模板
+├── projects/pump_demo/              # Studio 零起点创建/编辑演示工程
+├── studio/                          # Studio MVP（Python stdlib 服务端 + 六工作区前端）
 ├── mcp/                             # easyhmi-mcp（Python stdlib MCP server + README）
 ├── agents/skills/easyhmi-game/      # AI 游戏开发 Skill + references + PROVENANCE
 ├── targets/rk3506/                  # device-capability.json、lv_conf.h、目标说明
@@ -370,6 +374,8 @@ easyhmi/
 - `docs/opengame-fusion-step2.md` — 融合第二步（模拟 Android 桌面 + MCP）
 - `docs/launcher-performance.md` — RK3506 启动器性能负荷实测（CPU/内存/启动/频率/温度）
 - `docs/video-playback.md` — RK3506 视频播放验证（720P 软解 + RGA + DRM、性能负荷与边界）
+- `docs/stage2-simulation.md` — 阶段 2 确定性协议/IO 仿真、故障注入与录制回放
+- `docs/studio-mvp.md` — Studio MVP 使用手册与零起点演示
 - `mcp/README.md` — MCP 工具与宿主配置
 - `targets/rk3506/device-capability.json` — 设备能力真值
 - `scenes/angry_birds.json` — 场景 DSL 示例

@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schemas/logic-model-v1.schema.json",
+  "schema_version": "1.0",
+  "id": "pump_rtu_logic",
+  "device_id": "pump_controller",
+  "initial_state": "stopped",
+  "transitions": [
+    {
+      "id": "t_start",
+      "from": "stopped",
+      "to": "starting",
+      "on": "command.start",
+      "actions": [{"type": "set_property", "property": "pump_running", "value": true}]
+    },
+    {
+      "id": "t_started",
+      "from": "starting",
+      "to": "running",
+      "on": "timer",
+      "after_ms": 300
+    },
+    {
+      "id": "t_start_timeout",
+      "from": "starting",
+      "to": "fault",
+      "on": "command.start.timeout",
+      "actions": [{"type": "set_property", "property": "pump_running", "value": false}]
+    },
+    {
+      "id": "t_stop",
+      "from": ["starting", "running"],
+      "to": "stopped",
+      "on": "command.stop",
+      "actions": [{"type": "set_property", "property": "pump_running", "value": false}]
+    },
+    {
+      "id": "t_fault_overpressure",
+      "from": ["starting", "running"],
+      "to": "fault",
+      "on": "alarm.over_pressure",
+      "actions": [{"type": "set_property", "property": "pump_running", "value": false}]
+    },
+    {
+      "id": "t_fault_overload",
+      "from": ["starting", "running"],
+      "to": "fault",
+      "on": "alarm.overload",
+      "actions": [{"type": "set_property", "property": "pump_running", "value": false}]
+    },
+    {
+      "id": "t_reset_fault",
+      "from": "fault",
+      "to": "stopped",
+      "on": "command.reset_fault",
+      "condition": {"no_active_alarms": true}
+    }
+  ]
+}

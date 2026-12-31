@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/scene-v1.schema.json",
+  "schema_version": "1.0",
+  "id": "pump_overview",
+  "title": "Pump Controller",
+  "viewport": {"width": 800, "height": 480},
+  "pages": [
+    {
+      "id": "main",
+      "title": "Pump Overview",
+      "widgets": [
+        {"id": "title", "type": "label", "text": "PUMP CONTROLLER"},
+        {"id": "state", "type": "status", "binding": "state"},
+        {"id": "pressure", "type": "value", "binding": "property.pressure", "unit": "MPa"},
+        {"id": "temperature", "type": "value", "binding": "property.temperature", "unit": "C"},
+        {"id": "flow", "type": "value", "binding": "property.flow", "unit": "m3/h"},
+        {"id": "alarms", "type": "alarm_list", "binding": "alarms.active"},
+        {"id": "btn_start", "type": "button", "text": "START", "action": "command.start"},
+        {"id": "btn_stop", "type": "button", "text": "STOP", "action": "command.stop"},
+        {"id": "btn_ack", "type": "button", "text": "ACK", "action": "command.acknowledge_alarm"},
+        {"id": "btn_reset", "type": "button", "text": "RESET", "action": "command.reset_fault"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "id": "watchdog_restart",
+  "description": "Watchdog reset reinitializes runtime state, alarms, Modbus offline state and allows a clean restart",
+  "steps": [
+    {"at_ms": 0, "action": "command", "name": "start", "expect": "accepted"},
+    {"at_ms": 400, "action": "expect_state", "value": "running"},
+    {"at_ms": 420, "action": "set_property", "name": "pressure", "value": 1.2, "expect": "accepted"},
+    {"at_ms": 430, "action": "set_property", "name": "comm_online", "value": false, "expect": "accepted"},
+    {"at_ms": 430, "action": "expect_alarm", "name": "communication_lost", "active": true},
+    {"at_ms": 440, "action": "modbus_fault", "fault": "offline"},
+    {"at_ms": 450, "action": "watchdog_restart"},
+    {"at_ms": 450, "action": "expect_state", "value": "stopped"},
+    {"at_ms": 450, "action": "expect_property", "name": "pump_running", "value": false},
+    {"at_ms": 450, "action": "expect_property", "name": "pressure", "value": 0.1},
+    {"at_ms": 450, "action": "expect_property", "name": "comm_online", "value": true},
+    {"at_ms": 450, "action": "expect_no_active_alarms"},
+    {"at_ms": 460, "action": "modbus_read_holding", "address": 0, "value": 10},
+    {"at_ms": 470, "action": "command", "name": "start", "expect": "accepted"},
+    {"at_ms": 800, "action": "expect_state", "value": "running"}
+  ]
+}

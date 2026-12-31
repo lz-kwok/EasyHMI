@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "id": "local_io",
+  "description": "Local DI/DO simulation: overload DI triggers fault and stops pump DO; latched alarm needs acknowledgement after input clears before reset",
+  "steps": [
+    {"at_ms": 0, "action": "command", "name": "start", "expect": "accepted"},
+    {"at_ms": 400, "action": "expect_state", "value": "running"},
+    {"at_ms": 410, "action": "io_read_do", "channel": "pump_running", "value": true},
+    {"at_ms": 420, "action": "io_set_di", "channel": "overload", "value": true, "expect": "accepted"},
+    {"at_ms": 420, "action": "expect_state", "value": "fault"},
+    {"at_ms": 420, "action": "expect_alarm", "name": "overload", "active": true},
+    {"at_ms": 420, "action": "expect_property", "name": "pump_running", "value": false},
+    {"at_ms": 420, "action": "io_read_di", "channel": "overload", "value": true},
+    {"at_ms": 420, "action": "io_read_do", "channel": "pump_running", "value": false},
+    {"at_ms": 440, "action": "io_set_di", "channel": "overload", "value": false, "expect": "accepted"},
+    {"at_ms": 440, "action": "expect_alarm", "name": "overload", "active": true},
+    {"at_ms": 450, "action": "command", "name": "reset_fault", "expect": "rejected"},
+    {"at_ms": 450, "action": "expect_state", "value": "fault"},
+    {"at_ms": 460, "action": "command", "name": "acknowledge_alarm", "expect": "accepted"},
+    {"at_ms": 460, "action": "expect_alarm", "name": "overload", "active": false},
+    {"at_ms": 470, "action": "command", "name": "reset_fault", "expect": "accepted"},
+    {"at_ms": 470, "action": "expect_state", "value": "stopped"}
+  ]
+}

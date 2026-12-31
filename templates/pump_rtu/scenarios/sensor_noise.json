@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "id": "sensor_noise",
+  "description": "Deterministic seeded sensor noise applied to numeric runtime properties with range clamping",
+  "steps": [
+    {
+      "at_ms": 0,
+      "action": "set_property",
+      "name": "pressure",
+      "value": 0.8,
+      "expect": "accepted"
+    },
+    {
+      "at_ms": 0,
+      "action": "sensor_noise",
+      "name": "pressure",
+      "amplitude": 0.01,
+      "seed": 42
+    },
+    {
+      "at_ms": 0,
+      "action": "expect_property",
+      "name": "pressure",
+      "value": 0.7957
+    },
+    {
+      "at_ms": 10,
+      "action": "set_property",
+      "name": "temperature",
+      "value": 30.0,
+      "expect": "accepted"
+    },
+    {
+      "at_ms": 10,
+      "action": "sensor_noise",
+      "name": "temperature",
+      "amplitude": 0.1,
+      "seed": 43
+    },
+    {
+      "at_ms": 10,
+      "action": "expect_property",
+      "name": "temperature",
+      "value": 29.9913
+    },
+    {
+      "at_ms": 20,
+      "action": "set_property",
+      "name": "pressure",
+      "value": 0.0,
+      "expect": "accepted"
+    },
+    {
+      "at_ms": 20,
+      "action": "sensor_noise",
+      "name": "pressure",
+      "amplitude": 5.0,
+      "seed": 42
+    },
+    {
+      "at_ms": 20,
+      "action": "expect_property",
+      "name": "pressure",
+      "value": 0.0
+    },
+    {
+      "at_ms": 30,
+      "action": "expect_state",
+      "value": "stopped"
+    }
+  ]
+}

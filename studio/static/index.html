@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EasyHMI Studio MVP</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">EH</span>
+      <div>
+        <strong>EasyHMI Studio</strong>
+        <small>MVP · Device → Logic → Scene → IR → Sim → RK3506</small>
+      </div>
+    </div>
+    <div class="project-picker">
+      <label for="projectSelect">当前工程</label>
+      <select id="projectSelect"></select>
+      <button id="refreshProjects" class="btn secondary" title="刷新工程列表">刷新</button>
+    </div>
+    <div id="validationBadge" class="badge muted">未加载</div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="nav">
+      <button data-view="project" class="nav-item active">1 · Project</button>
+      <button data-view="device" class="nav-item">2 · Device</button>
+      <button data-view="scene" class="nav-item">3 · Scene</button>
+      <button data-view="logic" class="nav-item">4 · Logic</button>
+      <button data-view="simulator" class="nav-item">5 · Simulator</button>
+      <button data-view="deploy" class="nav-item">6 · Deploy</button>
+      <div class="nav-foot">
+        <div id="projectPath" class="mono small">-</div>
+        <button id="validateBtn" class="btn secondary wide">Schema 校验</button>
+        <button id="compileBtn" class="btn secondary wide">编译 IR</button>
+      </div>
+    </nav>
+
+    <main class="content">
+      <div id="message" class="message hidden"></div>
+
+      <section id="view-project" class="view active">
+        <div class="view-head">
+          <div>
+            <h1>Project</h1>
+            <p>工程清单、目标平台与模板创建；工程文件保持开放 JSON，可被 CLI / MCP / AI 直接读写。</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <div class="card">
+            <h2>工程信息</h2>
+            <div class="form-row"><label>工程 ID</label><input id="projId" readonly></div>
+            <div class="form-row"><label>显示名称</label><input id="projName"></div>
+            <div class="form-row"><label>目标平台</label><input id="projTarget"></div>
+            <div class="form-row"><label>场景用例数</label><input id="projScenarios" readonly></div>
+            <div class="actions"><button id="saveProjectBtn" class="btn primary">保存工程</button></div>
+          </div>
+          <div class="card">
+            <h2>从模板新建工程</h2>
+            <p class="hint">模板自带设备模型、状态机、场景、仿真配置与 12 个场景，不手写 DSL 即可继续修改。</p>
+            <div class="form-row"><label>模板</label><select id="newTemplate"></select></div>
+            <div class="form-row"><label>新工程 ID</label><input id="newId" placeholder="例如 pump_demo"></div>
+            <div class="form-row"><label>显示名称</label><input id="newName" placeholder="例如 泵站演示项目"></div>
+            <div class="form-row"><label>目标平台</label><input id="newTarget" value="rk3506_linux"></div>
+            <div class="actions"><button id="newProjectBtn" class="btn primary">创建并打开</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>可用工程</h2>
+          <div id="projectList" class="project-list"></div>
+        </div>
+      </section>
+
+      <section id="view-device" class="view">
+        <div class="view-head">
+          <div>
+            <h1>Device</h1>
+            <p>设备语义模型：身份、属性、命令、报警与协议绑定。修改属性后页绑定/逻辑引用需保持一致。</p>
+          </div>
+          <button id="saveDeviceBtn" class="btn primary">保存设备模型</button>
+        </div>
+        <div class="card">
+          <h2>设备身份</h2>
+          <div class="form-grid four">
+            <div class="form-row"><label>Vendor</label><input id="devVendor"></div>
+            <div class="form-row"><label>Model</label><input id="devModel"></div>
+            <div class="form-row"><label>Hardware</label><input id="devHw"></div>
+            <div class="form-row"><label>Firmware</label><input id="devFw"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Properties</h2>
+            <button id="addPropertyBtn" class="btn secondary">+ 添加属性</button>
+          </div>
+          <div class="table-wrap">
+            <table class="edit-table">
+              <thead><tr><th>名称</th><th>类型</th><th>单位</th><th>初始值(JSON)</th><th>访问</th><th>最小</th><th>最大</th><th>描述</th><th></th></tr></thead>
+              <tbody id="propertyRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>重命名属性（级联更新引用）</h2>
+          <p class="hint">自动更新 Logic 条件/动作、Scene property 绑定、报警/命令/协议绑定、仿真映射与场景文件引用。</p>
+          <div class="inline-form">
+            <select id="renameFrom"></select>
+            <input id="renameTo" placeholder="新属性名，如 pressure_mpa">
+            <button id="renamePropertyBtn" class="btn primary">级联重命名</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Alarm 阈值速览</h2>
+          <div id="alarmSummary" class="summary-list"></div>
+          <p class="hint">高级报警/命令/协议字段可在 Device JSON 中维护；Studio MVP 提供属性可视化编辑与级联重命名。</p>
+        </div>
+      </section>
+
+      <section id="view-scene" class="view">
+        <div class="view-head">
+          <div>
+            <h1>Scene</h1>
+            <p>平台无关页面与数据绑定；RK3506 pump-hmi 直接按这里的 label/value/alarm_list/button 渲染。</p>
+          </div>
+          <button id="saveSceneBtn" class="btn primary">保存场景</button>
+        </div>
+        <div class="card">
+          <h2>页面信息</h2>
+          <div class="form-grid four">
+            <div class="form-row"><label>Scene ID</label><input id="sceneId"></div>
+            <div class="form-row"><label>标题</label><input id="sceneTitle"></div>
+            <div class="form-row"><label>页 ID</label><input id="pageId"></div>
+            <div class="form-row"><label>页标题</label><input id="pageTitle"></div>
+            <div class="form-row"><label>宽</label><input id="sceneW" type="number"></div>
+            <div class="form-row"><label>高</label><input id="sceneH" type="number"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Widgets</h2>
+            <button id="addWidgetBtn" class="btn secondary">+ 添加控件</button>
+          </div>
+          <div class="table-wrap">
+            <table class="edit-table">
+              <thead><tr><th>ID</th><th>类型</th><th>文本</th><th>绑定</th><th>单位</th><th>动作</th><th></th></tr></thead>
+              <tbody id="widgetRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-logic" class="view">
+        <div class="view-head">
+          <div>
+            <h1>Logic</h1>
+            <p>独立于渲染的状态机/事件/动作；事件命名 command.&lt;name&gt;、alarm.&lt;id&gt;、property.&lt;name&gt;、timer 或 command.&lt;name&gt;.timeout。</p>
+          </div>
+          <button id="saveLogicBtn" class="btn primary">保存逻辑</button>
+        </div>
+        <div class="card">
+          <div class="form-grid two">
+            <div class="form-row"><label>Logic ID</label><input id="logicId"></div>
+            <div class="form-row"><label>Device ID</label><input id="logicDeviceId"></div>
+            <div class="form-row"><label>初始状态</label><select id="logicInitial"></select></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Transitions</h2>
+            <button id="addTransitionBtn" class="btn secondary">+ 添加迁移</button>
+          </div>
+          <div class="table-wrap">
+            <table class="edit-table logic-table">
+              <thead><tr><th>ID</th><th>From（逗号分隔或 *）</th><th>To</th><th>On</th><th>after_ms</th><th>Condition(JSON)</th><th>Actions(JSON)</th><th></th></tr></thead>
+              <tbody id="transitionRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-simulator" class="view">
+        <div class="view-head">
+          <div>
+            <h1>Simulator</h1>
+            <p>同一份 IR 在主机 easyhmi-sim 运行；支持协议/IO/故障注入、报告覆盖率与确定性回放。</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="inline-form">
+            <label>场景</label>
+            <select id="scenarioSelect"></select>
+            <button id="simRunBtn" class="btn primary">运行报告</button>
+            <button id="simReplayBtn" class="btn secondary">确定性回放</button>
+          </div>
+        </div>
+        <div class="grid two">
+          <div class="card">
+            <h2>结果摘要</h2>
+            <div id="simSummary" class="summary-box">尚未运行</div>
+          </div>
+          <div class="card">
+            <h2>Coverage</h2>
+            <div id="simCoverage" class="summary-box">-</div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Trace</h2>
+          <div class="table-wrap">
+            <table class="edit-table">
+              <thead><tr><th>at_ms</th><th>action</th><th>ok</th><th>detail</th></tr></thead>
+              <tbody id="simTrace"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Runtime Events（最终快照）</h2>
+          <pre id="simEvents" class="code-box">-</pre>
+        </div>
+      </section>
+
+      <section id="view-deploy" class="view">
+        <div class="view-head">
+          <div>
+            <h1>Deploy</h1>
+            <p>校验通过后编译 IR，并基于当前工程 IR 构建 RK3506 pump-hmi 部署到真机；可一键恢复桌面。</p>
+          </div>
+        </div>
+        <div class="card">
+          <h2>流水线</h2>
+          <div class="deploy-actions">
+            <button id="deployValidateBtn" class="btn secondary">1. 校验工程</button>
+            <button id="deployCompileBtn" class="btn secondary">2. 编译 IR</button>
+            <button id="deployDeployBtn" class="btn primary">3. 部署到 RK3506</button>
+            <button id="deployStatusBtn" class="btn secondary">真机状态</button>
+            <button id="deployRestoreBtn" class="btn warning">恢复桌面</button>
+          </div>
+          <p class="hint">部署会停止当前 DRM 应用并启动 `/usr/bin/pump-hmi`；演示结束后可点击“恢复桌面”。</p>
+        </div>
+        <div class="card">
+          <h2>输出</h2>
+          <pre id="deployOutput" class="code-box">等待操作...</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

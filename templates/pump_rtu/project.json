@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "id": "pump_rtu",
+  "name": "Industrial RTU Pump Controller",
+  "target": "rk3506_linux",
+  "device": "device.json",
+  "logic": "logic.json",
+  "scene": "scene.json",
+  "scenarios": [
+    "scenarios/start_stop.json",
+    "scenarios/overpressure_fault.json",
+    "scenarios/parameter_limits.json",
+    "scenarios/comm_loss.json",
+    "scenarios/alarm_recovery.json",
+    "scenarios/modbus_faults.json",
+    "scenarios/local_io.json",
+    "scenarios/sensor_noise.json",
+    "scenarios/modbus_tcp_faults.json",
+    "scenarios/can_bus.json",
+    "scenarios/adc_pwm.json",
+    "scenarios/watchdog_restart.json"
+  ],
+  "simulation": "simulation.json"
+}

@@ -1,5 +1,7 @@
-//! RK3506 vertical-slice HMI: industrial RTU pump controller rendered with LVGL
-//! from the same platform-independent IR used by the PC simulator.
+//! RK3506 vertical-slice HMI: scene-driven LVGL renderer using platform-independent IR.
+//!
+//! Widgets are derived from `ir.ui` (labels, value bindings, alarm list, buttons)
+//! and state/logic come from `easyhmi-runtime-core`, shared with the PC simulator.
 
 use easyhmi_ir::IrProject;
 use easyhmi_runtime_core::Runtime;
@@ -10,7 +12,7 @@ use std::ffi::CString;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
-const IR_JSON: &str = include_str!("../../../examples/pump_rtu/generated/ir.json");
+const IR_JSON: &str = include_str!(concat!(env!("OUT_DIR"), "/embedded_ir.json"));
 const SCENARIO_START_STOP: &str = include_str!("../../../examples/pump_rtu/scenarios/start_stop.json");
 const SCENARIO_OVERPRESSURE: &str = include_str!("../../../examples/pump_rtu/scenarios/overpressure_fault.json");
 const SCENARIO_PARAMETER_LIMITS: &str = include_str!("../../../examples/pump_rtu/scenarios/parameter_limits.json");
@@ -23,17 +25,20 @@ const SCENARIO_MODBUS_TCP_FAULTS: &str = include_str!("../../../examples/pump_rt
 const SCENARIO_CAN_BUS: &str = include_str!("../../../examples/pump_rtu/scenarios/can_bus.json");
 const SCENARIO_ADC_PWM: &str = include_str!("../../../examples/pump_rtu/scenarios/adc_pwm.json");
 const SCENARIO_WATCHDOG_RESTART: &str = include_str!("../../../examples/pump_rtu/scenarios/watchdog_restart.json");
-const COMMANDS: [&str; 4] = ["start", "stop", "acknowledge_alarm", "reset_fault"];
 
 static PENDING_CMD: AtomicI32 = AtomicI32::new(-1);
 
+struct ValueView {
+    property: String,
+    unit: String,
+    label: *mut sys::lv_obj_t,
+}
+
 struct UiHandles {
     state_label: *mut sys::lv_obj_t,
-    pressure_label: *mut sys::lv_obj_t,
-    temperature_label: *mut sys::lv_obj_t,
-    flow_label: *mut sys::lv_obj_t,
     alarm_label: *mut sys::lv_obj_t,
     command_label: *mut sys::lv_obj_t,
+    values: Vec<ValueView>,
 }
 
 fn cstr(s: &str) -> CString {
@@ -132,11 +137,21 @@ unsafe fn dump_snapshot(scr: *mut sys::lv_obj_t, path: &str) {
 fn fmt_value(v: Option<&serde_json::Value>, unit: &str) -> String {
     let text = match v {
         Some(serde_json::Value::Number(n)) => format!("{:.2}", n.as_f64().unwrap_or(0.0)),
-        Some(serde_json::Value::Bool(b)) => if *b { "ON".into() } else { "OFF".into() },
+        Some(serde_json::Value::Bool(b)) => {
+            if *b {
+                "ON".into()
+            } else {
+                "OFF".into()
+            }
+        }
         Some(v) => v.to_string(),
         None => "--".into(),
     };
-    if unit.is_empty() { text } else { format!("{text} {unit}") }
+    if unit.is_empty() {
+        text
+    } else {
+        format!("{text} {unit}")
+    }
 }
 
 fn scenario_text(name: &str) -> Option<&'static str> {
@@ -209,7 +224,9 @@ fn main() {
         std::process::exit(1);
     }
     let ev_path = CString::new("/dev/input/event0").unwrap();
-    let indev = unsafe { sys::lv_evdev_create(sys::lv_indev_type_t_LV_INDEV_TYPE_POINTER, ev_path.as_ptr()) };
+    let indev = unsafe {
+        sys::lv_evdev_create(sys::lv_indev_type_t_LV_INDEV_TYPE_POINTER, ev_path.as_ptr())
+    };
     if indev.is_null() {
         eprintln!("lv_evdev_create failed");
         std::process::exit(1);
@@ -221,31 +238,180 @@ fn main() {
         }
     }
 
+    let widgets = ir
+        .ui
+        .pages
+        .first()
+        .map(|p| p.widgets.clone())
+        .unwrap_or_default();
+    let title_text = widgets
+        .iter()
+        .find(|w| w.kind == "label")
+        .map(|w| w.text.clone())
+        .unwrap_or_else(|| ir.device.name.clone());
+
     let scr = unsafe { sys::lv_display_get_screen_active(disp) };
     unsafe {
         sys::lv_obj_set_style_bg_color(scr, sys::lv_color_hex(0x0B1220), 0);
         sys::lv_obj_set_style_bg_opa(scr, 255, 0);
         sys::lv_obj_set_style_pad_all(scr, 0, 0);
         sys::lv_obj_set_style_border_width(scr, 0, 0);
-        add_label(scr, "PUMP CONTROLLER  ·  PumpRTU-100", &sys::lv_font_montserrat_24, 0xF4FAFF, 28, 24, 740);
-        add_label(scr, "STATE", &sys::lv_font_montserrat_16, 0x7DD3FC, 28, 86, 200);
-        add_label(scr, "PRESSURE", &sys::lv_font_montserrat_16, 0x7DD3FC, 28, 168, 200);
-        add_label(scr, "TEMPERATURE", &sys::lv_font_montserrat_16, 0x7DD3FC, 420, 168, 220);
-        add_label(scr, "FLOW", &sys::lv_font_montserrat_16, 0x7DD3FC, 28, 250, 200);
-        add_label(scr, "ALARMS", &sys::lv_font_montserrat_16, 0x7DD3FC, 28, 318, 200);
     }
-    let state_label = unsafe { add_label(scr, "stopped", &sys::lv_font_montserrat_32, 0xFFFFFF, 28, 108, 740) };
-    let pressure_label = unsafe { add_label(scr, "0.10 MPa", &sys::lv_font_montserrat_28, 0x86EFAC, 28, 190, 360) };
-    let temperature_label = unsafe { add_label(scr, "25.00 C", &sys::lv_font_montserrat_28, 0xFDE68A, 420, 190, 350) };
-    let flow_label = unsafe { add_label(scr, "0.00 m3/h", &sys::lv_font_montserrat_28, 0x93C5FD, 28, 272, 360) };
-    let alarm_label = unsafe { add_label(scr, "none", &sys::lv_font_montserrat_20, 0xFCA5A5, 28, 340, 740) };
-    let command_label = unsafe { add_label(scr, "cmd: -", &sys::lv_font_montserrat_16, 0x94A3B8, 420, 86, 350) };
     unsafe {
-        add_button(scr, "START", 20, 0);
-        add_button(scr, "STOP", 210, 1);
-        add_button(scr, "ACK", 400, 2);
-        add_button(scr, "RESET", 590, 3);
+        add_label(
+            scr,
+            &title_text,
+            &sys::lv_font_montserrat_24,
+            0xF4FAFF,
+            28,
+            24,
+            740,
+        );
     }
+
+    let value_colors = [0x86EFACu32, 0xFDE68A, 0x93C5FD, 0xFCA5A5];
+    let field_pos = [(28, 168, 200), (420, 168, 220), (28, 250, 200), (420, 250, 220)];
+    let value_pos = [(28, 190, 360), (420, 190, 350), (28, 272, 360), (420, 272, 350)];
+
+    let mut values = Vec::new();
+    let mut commands = Vec::new();
+    let mut alarm_label: *mut sys::lv_obj_t = std::ptr::null_mut();
+
+    let state_label = unsafe {
+        add_label(
+            scr,
+            "STATE",
+            &sys::lv_font_montserrat_16,
+            0x7DD3FC,
+            28,
+            86,
+            200,
+        );
+        add_label(
+            scr,
+            runtime.state(),
+            &sys::lv_font_montserrat_32,
+            0xFFFFFF,
+            28,
+            108,
+            740,
+        )
+    };
+
+    // State/alarm/value widgets generated from scene bindings.
+    for widget in &widgets {
+        unsafe {
+            if widget.kind == "value" {
+                if let Some(prop) = widget.binding.strip_prefix("property.") {
+                    let idx = values.len();
+                    if idx < field_pos.len() {
+                        let (fx, fy, fw) = field_pos[idx];
+                        let (vx, vy, vw) = value_pos[idx];
+                        add_label(
+                            scr,
+                            &prop.to_uppercase(),
+                            &sys::lv_font_montserrat_16,
+                            0x7DD3FC,
+                            fx,
+                            fy,
+                            fw,
+                        );
+                        let color = value_colors[idx % value_colors.len()];
+                        let label = add_label(
+                            scr,
+                            &fmt_value(runtime.property(prop), &widget.unit),
+                            &sys::lv_font_montserrat_28,
+                            color,
+                            vx,
+                            vy,
+                            vw,
+                        );
+                        values.push(ValueView {
+                            property: prop.to_string(),
+                            unit: widget.unit.clone(),
+                            label,
+                        });
+                    }
+                }
+            } else if widget.kind == "alarm_list" {
+                add_label(
+                    scr,
+                    "ALARMS",
+                    &sys::lv_font_montserrat_16,
+                    0x7DD3FC,
+                    28,
+                    318,
+                    200,
+                );
+                alarm_label = add_label(
+                    scr,
+                    "none",
+                    &sys::lv_font_montserrat_20,
+                    0xFCA5A5,
+                    28,
+                    340,
+                    740,
+                );
+            } else if widget.kind == "button" {
+                if let Some(cmd) = widget.action.strip_prefix("command.") {
+                    let idx = commands.len() as i32;
+                    let x = 20 + idx * 190;
+                    add_button(scr, &widget.text, x, idx);
+                    commands.push(cmd.to_string());
+                }
+            }
+        }
+    }
+
+    if values.is_empty() {
+        // Minimal fallback for an empty/unsupported scene.
+        for prop in ["pressure", "temperature", "flow"] {
+            if runtime.property(prop).is_some() {
+                let idx = values.len();
+                let (vx, vy, vw) = value_pos[idx];
+                let label = unsafe {
+                    add_label(
+                        scr,
+                        &fmt_value(runtime.property(prop), ""),
+                        &sys::lv_font_montserrat_28,
+                        value_colors[idx % value_colors.len()],
+                        vx,
+                        vy,
+                        vw,
+                    )
+                };
+                values.push(ValueView {
+                    property: prop.to_string(),
+                    unit: String::new(),
+                    label,
+                });
+            }
+        }
+    }
+    if alarm_label.is_null() {
+        unsafe {
+            alarm_label = add_label(
+                scr,
+                "none",
+                &sys::lv_font_montserrat_20,
+                0xFCA5A5,
+                28,
+                340,
+                740,
+            );
+        }
+    }
+    let command_label = unsafe {
+        add_label(
+            scr,
+            "cmd: -",
+            &sys::lv_font_montserrat_16,
+            0x94A3B8,
+            420,
+            86,
+            350,
+        )
+    };
     if timing {
         eprintln!("TIMING pump_ui_ready={:?}", t0.elapsed());
     }
@@ -256,20 +422,26 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
-    let mut pressure = runtime.property("pressure").and_then(|v| v.as_f64()).unwrap_or(0.1);
-    let mut temperature = runtime.property("temperature").and_then(|v| v.as_f64()).unwrap_or(25.0);
-    let mut flow = runtime.property("flow").and_then(|v| v.as_f64()).unwrap_or(0.0);
-    let mut last_ms = 0u64;
+    let mut pressure = runtime
+        .property("pressure")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.1);
+    let mut temperature = runtime
+        .property("temperature")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(25.0);
+    let mut flow = runtime
+        .property("flow")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
     let mut last_plant_ms = 0u64;
     let mut started_demo = false;
     let mut last_logged_state = runtime.state().to_string();
     let ui = UiHandles {
         state_label,
-        pressure_label,
-        temperature_label,
-        flow_label,
         alarm_label,
         command_label,
+        values,
     };
 
     if let Some(path) = snapshot {
@@ -285,8 +457,14 @@ fn main() {
         let elapsed_ms = t0.elapsed().as_millis() as u64;
         if auto_demo && !started_demo && elapsed_ms >= 100 {
             started_demo = true;
-            let out = runtime.execute_command("start");
-            eprintln!("AUTO start: {out:?}");
+            let cmd = commands
+                .iter()
+                .find(|c| c.as_str() == "start")
+                .cloned()
+                .or_else(|| commands.first().cloned())
+                .unwrap_or_else(|| "start".to_string());
+            let out = runtime.execute_command(&cmd);
+            eprintln!("AUTO {cmd}: {out:?}");
         }
         if runtime.now_ms() < elapsed_ms {
             if let Err(e) = runtime.advance_to(elapsed_ms) {
@@ -295,7 +473,10 @@ fn main() {
         }
         if elapsed_ms.saturating_sub(last_plant_ms) >= 100 {
             last_plant_ms = elapsed_ms;
-            let running = runtime.property("pump_running").and_then(|v| v.as_bool()).unwrap_or(false);
+            let running = runtime
+                .property("pump_running")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             if running {
                 pressure = (pressure + 0.08).min(2.0);
                 flow = (flow + 1.5).min(20.0);
@@ -305,16 +486,30 @@ fn main() {
                 flow = (flow - 2.0).max(0.0);
                 temperature = (temperature - 0.2).max(25.0);
             }
-            runtime.set_property("pressure", json!((pressure * 100.0).round() / 100.0));
-            runtime.set_property("temperature", json!((temperature * 10.0).round() / 10.0));
-            runtime.set_property("flow", json!((flow * 100.0).round() / 100.0));
+            if runtime.device().properties.contains_key("pressure") {
+                runtime.set_property("pressure", json!((pressure * 100.0).round() / 100.0));
+            }
+            if runtime.device().properties.contains_key("temperature") {
+                runtime.set_property("temperature", json!((temperature * 10.0).round() / 10.0));
+            }
+            if runtime.device().properties.contains_key("flow") {
+                runtime.set_property("flow", json!((flow * 100.0).round() / 100.0));
+            }
         }
         let pending_idx = PENDING_CMD.swap(-1, Ordering::SeqCst);
-        if pending_idx >= 0 && (pending_idx as usize) < COMMANDS.len() {
-            let cmd = COMMANDS[pending_idx as usize];
-            let out = runtime.execute_command(cmd);
+        if pending_idx >= 0 && (pending_idx as usize) < commands.len() {
+            let cmd = commands[pending_idx as usize].clone();
+            let out = runtime.execute_command(&cmd);
             eprintln!("command {cmd}: {out:?}");
-            unsafe { set_text(ui.command_label, &format!("cmd: {cmd} -> {}", if out.accepted { "OK" } else { "REJECTED" })) };
+            unsafe {
+                set_text(
+                    ui.command_label,
+                    &format!(
+                        "cmd: {cmd} -> {}",
+                        if out.accepted { "OK" } else { "REJECTED" }
+                    ),
+                )
+            };
         }
         if runtime.state() != last_logged_state {
             last_logged_state = runtime.state().to_string();
@@ -323,16 +518,27 @@ fn main() {
         unsafe {
             sys::lv_timer_handler();
             set_text(ui.state_label, runtime.state());
-            set_text(ui.pressure_label, &fmt_value(runtime.property("pressure"), "MPa"));
-            set_text(ui.temperature_label, &fmt_value(runtime.property("temperature"), "C"));
-            set_text(ui.flow_label, &fmt_value(runtime.property("flow"), "m3/h"));
+            for view in &ui.values {
+                set_text(
+                    view.label,
+                    &fmt_value(runtime.property(&view.property), &view.unit),
+                );
+            }
             let active = runtime.active_alarms();
-            let alarms = if active.is_empty() { "none".to_string() } else { active.join(", ") };
+            let alarms = if active.is_empty() {
+                "none".to_string()
+            } else {
+                active.join(", ")
+            };
             set_text(ui.alarm_label, &alarms);
         }
-        last_ms = last_ms.max(elapsed_ms);
         if auto_exit_ms > 0 && elapsed_ms >= auto_exit_ms {
-            eprintln!("AUTO exit at {}ms state={} alarms={:?}", elapsed_ms, runtime.state(), runtime.active_alarms());
+            eprintln!(
+                "AUTO exit at {}ms state={} alarms={:?}",
+                elapsed_ms,
+                runtime.state(),
+                runtime.active_alarms()
+            );
             break;
         }
         std::thread::sleep(Duration::from_millis(8));

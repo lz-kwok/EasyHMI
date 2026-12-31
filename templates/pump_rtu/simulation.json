@@ -1,0 +1,72 @@
+{
+  "$schema": "../../schemas/sim-config-v1.schema.json",
+  "schema_version": "1.0",
+  "modbus": {
+    "protocol": "modbus_rtu",
+    "unit_id": 1
+  },
+  "io": {
+    "di": [
+      {
+        "channel": "overload",
+        "property": "overload",
+        "description": "Motor overload digital input"
+      }
+    ],
+    "do": [
+      {
+        "channel": "pump_running",
+        "property": "pump_running",
+        "description": "Pump run digital output feedback"
+      }
+    ]
+  },
+  "sensors": {
+    "pressure": {
+      "noise_amplitude": 0.01,
+      "seed": 42
+    },
+    "temperature": {
+      "noise_amplitude": 0.1,
+      "seed": 43
+    },
+    "flow": {
+      "noise_amplitude": 0.05,
+      "seed": 44
+    }
+  },
+  "modbus_tcp": {
+    "protocol": "modbus_tcp",
+    "unit_id": 1
+  },
+  "can": {
+    "protocol": "can"
+  },
+  "adc": [
+    {
+      "channel": "AIN0",
+      "property": "pressure",
+      "min": 0.0,
+      "max": 3.0,
+      "resolution": 12,
+      "description": "Pressure analog input"
+    },
+    {
+      "channel": "AIN1",
+      "property": "temperature",
+      "min": -20.0,
+      "max": 120.0,
+      "resolution": 12,
+      "description": "Motor temperature analog input"
+    }
+  ],
+  "pwm": [
+    {
+      "channel": "PWM0",
+      "property": "flow",
+      "min": 0.0,
+      "max": 100.0,
+      "description": "Flow/PWM output feedback"
+    }
+  ]
+}

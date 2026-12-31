@@ -1,0 +1,289 @@
+{
+  "$schema": "../../schemas/device-model-v1.schema.json",
+  "schema_version": "1.0",
+  "id": "pump_demo_controller",
+  "name": "Studio Demo Pump",
+  "version": "1.0",
+  "identity": {
+    "vendor": "EasyEmbed",
+    "model": "PumpRTU-100",
+    "hardware_version": "v1",
+    "firmware_version": "0.1.0"
+  },
+  "capabilities": [
+    {
+      "id": "pressure_monitor",
+      "description": "Read discharge pressure from the pump"
+    },
+    {
+      "id": "pump_control",
+      "description": "Start and stop the pump motor"
+    },
+    {
+      "id": "fault_monitor",
+      "description": "Detect and report pump faults"
+    }
+  ],
+  "properties": {
+    "pressure": {
+      "type": "number",
+      "unit": "MPa",
+      "access": "read",
+      "initial": 0.1,
+      "range": {
+        "min": 0,
+        "max": 3.0
+      },
+      "description": "Discharge pressure"
+    },
+    "temperature": {
+      "type": "number",
+      "unit": "C",
+      "access": "read",
+      "initial": 25.0,
+      "range": {
+        "min": -20,
+        "max": 120
+      },
+      "description": "Motor temperature"
+    },
+    "flow": {
+      "type": "number",
+      "unit": "m3/h",
+      "access": "read",
+      "initial": 0.0,
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "description": "Pump flow"
+    },
+    "pump_running": {
+      "type": "boolean",
+      "access": "read",
+      "initial": false,
+      "description": "Pump running feedback"
+    },
+    "overload": {
+      "type": "boolean",
+      "access": "read",
+      "initial": false,
+      "description": "Motor overload input"
+    },
+    "comm_online": {
+      "type": "boolean",
+      "access": "read",
+      "initial": true,
+      "description": "RTU communication online"
+    }
+  },
+  "commands": {
+    "start": {
+      "description": "Start the pump",
+      "preconditions": [
+        {
+          "property": "pump_running",
+          "op": "==",
+          "value": false
+        }
+      ],
+      "timeout_ms": 1000
+    },
+    "stop": {
+      "description": "Stop the pump",
+      "timeout_ms": 1000
+    },
+    "reset_fault": {
+      "description": "Reset a fault state after alarms have cleared"
+    },
+    "acknowledge_alarm": {
+      "description": "Acknowledge latched alarms"
+    }
+  },
+  "states": [
+    {
+      "id": "stopped",
+      "description": "Pump is stopped"
+    },
+    {
+      "id": "starting",
+      "description": "Pump is starting"
+    },
+    {
+      "id": "running",
+      "description": "Pump is running"
+    },
+    {
+      "id": "fault",
+      "description": "Latched fault state"
+    }
+  ],
+  "alarms": {
+    "over_pressure": {
+      "code": "E101",
+      "severity": "critical",
+      "latched": true,
+      "condition": {
+        "property": "pressure",
+        "op": ">",
+        "value": 1.5
+      },
+      "description": "Discharge pressure above 1.5 MPa",
+      "recovery": "Reduce pressure below 1.5 MPa and acknowledge"
+    },
+    "over_temperature": {
+      "code": "E102",
+      "severity": "warning",
+      "latched": false,
+      "condition": {
+        "property": "temperature",
+        "op": ">",
+        "value": 80
+      },
+      "description": "Motor temperature above 80 C"
+    },
+    "overload": {
+      "code": "E103",
+      "severity": "critical",
+      "latched": true,
+      "condition": {
+        "property": "overload",
+        "op": "==",
+        "value": true
+      },
+      "description": "Motor overload input active"
+    },
+    "communication_lost": {
+      "code": "E104",
+      "severity": "warning",
+      "latched": false,
+      "condition": {
+        "property": "comm_online",
+        "op": "==",
+        "value": false
+      },
+      "description": "RTU communication lost"
+    }
+  },
+  "protocols": {
+    "modbus_rtu": {
+      "transport": "rs485",
+      "description": "Modbus RTU slave over RS485",
+      "config": {
+        "baud": 9600,
+        "data_bits": 8,
+        "parity": "none",
+        "stop_bits": 1,
+        "unit_id": 1
+      },
+      "bindings": [
+        {
+          "table": "holding_register",
+          "address": 0,
+          "property": "pressure",
+          "scale": 0.01
+        },
+        {
+          "table": "holding_register",
+          "address": 1,
+          "property": "temperature",
+          "scale": 0.1
+        },
+        {
+          "table": "holding_register",
+          "address": 2,
+          "property": "flow",
+          "scale": 0.01
+        },
+        {
+          "table": "coil",
+          "address": 0,
+          "property": "pump_running"
+        }
+      ]
+    },
+    "modbus_tcp": {
+      "transport": "modbus_tcp",
+      "description": "Modbus TCP diagnostics/telemetry channel",
+      "config": {
+        "port": 502,
+        "unit_id": 1
+      },
+      "bindings": [
+        {
+          "table": "holding_register",
+          "address": 0,
+          "property": "pressure",
+          "scale": 0.01
+        },
+        {
+          "table": "holding_register",
+          "address": 1,
+          "property": "temperature",
+          "scale": 0.1
+        },
+        {
+          "table": "holding_register",
+          "address": 2,
+          "property": "flow",
+          "scale": 0.01
+        },
+        {
+          "table": "coil",
+          "address": 0,
+          "property": "pump_running"
+        }
+      ]
+    },
+    "can": {
+      "transport": "can",
+      "description": "CAN bus IO/telemetry frames",
+      "config": {
+        "bitrate": 500000
+      },
+      "bindings": [
+        {
+          "frame_id": 257,
+          "property": "overload",
+          "type": "bool",
+          "description": "Overload input frame 0x101"
+        },
+        {
+          "frame_id": 258,
+          "property": "comm_online",
+          "type": "bool",
+          "description": "Communication online frame 0x102"
+        }
+      ]
+    }
+  },
+  "diagnostics": {
+    "counters": [
+      "start_count",
+      "fault_count"
+    ],
+    "logs": [
+      "events",
+      "commands"
+    ]
+  },
+  "constraints": {
+    "interlocks": [
+      {
+        "description": "Pump must not run while overload is active",
+        "condition": {
+          "property": "overload",
+          "op": "==",
+          "value": true
+        }
+      }
+    ],
+    "safety_bounds": [
+      {
+        "property": "pressure",
+        "min": 0,
+        "max": 3.0
+      }
+    ]
+  }
+}
