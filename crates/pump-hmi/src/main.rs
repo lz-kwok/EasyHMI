@@ -9,7 +9,7 @@ use easyhmi_sim::{run_scenario, Scenario};
 use rs_lvgl::sys;
 use serde_json::json;
 use std::ffi::CString;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 const IR_JSON: &str = include_str!(concat!(env!("OUT_DIR"), "/embedded_ir.json"));
@@ -27,6 +27,7 @@ const SCENARIO_ADC_PWM: &str = include_str!("../../../examples/pump_rtu/scenario
 const SCENARIO_WATCHDOG_RESTART: &str = include_str!("../../../examples/pump_rtu/scenarios/watchdog_restart.json");
 
 static PENDING_CMD: AtomicI32 = AtomicI32::new(-1);
+static HOME_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 struct ValueView {
     property: String,
@@ -73,6 +74,32 @@ unsafe extern "C" fn button_cb(ev: *mut sys::lv_event_t) {
     if code == sys::lv_event_code_t_LV_EVENT_CLICKED {
         let idx = unsafe { sys::lv_event_get_user_data(ev) } as usize as i32;
         PENDING_CMD.store(idx, Ordering::SeqCst);
+    }
+}
+
+unsafe extern "C" fn home_cb(ev: *mut sys::lv_event_t) {
+    let code = unsafe { sys::lv_event_get_code(ev) };
+    if code == sys::lv_event_code_t_LV_EVENT_CLICKED {
+        HOME_REQUESTED.store(true, Ordering::SeqCst);
+    }
+}
+
+unsafe fn add_home_button(scr: *mut sys::lv_obj_t) {
+    unsafe {
+        let btn = sys::lv_button_create(scr);
+        sys::lv_obj_set_pos(btn, 700, 18);
+        sys::lv_obj_set_size(btn, 78, 38);
+        let c = cstr("HOME");
+        let label = sys::lv_label_create(btn);
+        sys::lv_label_set_text(label, c.as_ptr());
+        sys::lv_obj_set_style_text_font(label, &sys::lv_font_montserrat_16, 0);
+        sys::lv_obj_center(label);
+        sys::lv_obj_add_event_cb(
+            btn,
+            Some(home_cb),
+            sys::lv_event_code_t_LV_EVENT_CLICKED,
+            std::ptr::null_mut(),
+        );
     }
 }
 
@@ -265,8 +292,9 @@ fn main() {
             0xF4FAFF,
             28,
             24,
-            740,
+            660,
         );
+        add_home_button(scr);
     }
 
     let value_colors = [0x86EFACu32, 0xFDE68A, 0x93C5FD, 0xFCA5A5];
@@ -495,6 +523,10 @@ fn main() {
             if runtime.device().properties.contains_key("flow") {
                 runtime.set_property("flow", json!((flow * 100.0).round() / 100.0));
             }
+        }
+        if HOME_REQUESTED.swap(false, Ordering::SeqCst) {
+            println!("HOME requested");
+            break;
         }
         let pending_idx = PENDING_CMD.swap(-1, Ordering::SeqCst);
         if pending_idx >= 0 && (pending_idx as usize) < commands.len() {

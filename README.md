@@ -29,7 +29,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 ## 功能特性
 
 - ✅ **双页项目桌面启动器**：800×480 两页桌面，支持左右滑动切页（拖动跟手 + 190ms ease-out 回弹动画 + 首尾页阻尼）；第 1 页为 15 个项目功能图标（PUMP HMI、STUDIO、SIM LAB、AI MCP、NEON SNAKE、ANGRY BIRDS、VIDEO、QUICK BOOT、SCENARIOS、DEVICE MODEL、LOGIC IR、FIELDBUS、SYSTEM、DOCS、ABOUT）+ RK3506G 设备徽标；第 2 页为 Boot Profile（1.19s / Kernel 6.1.99 / UBI fastmap / C boot helper）与 MCP Tools（14 tools / 12 scenarios / 8 crates）项目小组件 + 7 个平台工具应用（TEMPLATES、SCHEMAS、PROJECTS、TESTS、DEPLOY、BOOT LOG、DIAGNOSTICS）；两页共享底部 5 图标 Dock（Pump HMI、Studio、Sim Lab、Video、Docs）与三键导航栏；旧版 Calendar/Calculator 等小应用仍保留在 `EASYHMI_VIEW` 调试快照路径中用于向后兼容
-- ✅ **视频文件列表 + 独立播放器（easyhmi-video）**：桌面点击 **Video** 先进入启动器内的视频文件列表（递归扫描 `/mnt/sdcard/video` 与 TF 卡根目录，显示文件名、相对路径、大小，每页 5 项支持翻页，空列表有提示）；点击文件后以该路径启动 `/usr/bin/easyhmi-video`，播放结束/退出后回到文件列表；播放中触摸唤出底部控制条（3 秒自动隐藏）：**Back 返回文件列表、中央按钮暂停/继续播放**，暂停时显示 `PAUSED` 徽标且画面定格，继续后音画时间线顺延不丢帧；最小 FFmpeg 6.1.2 软解（H.264/MJPEG，无 VPU）+ RGA YUV420P→BGRA8888/720P→800×450 等比缩放 + DRM 双缓冲异步 Page Flip；H.264 Baseline/Main/MJPEG 720P30 实测 0 丢帧，720P60 与 1080P 不支持（播放器拒绝 >1280×720）；当前板卡无声卡，仅视频
+- ✅ **视频文件列表 + 独立播放器（easyhmi-video）**：桌面点击 **Video** 先进入启动器内的视频文件列表（递归扫描 `/mnt/sdcard/video` 与 TF 卡根目录，显示文件名、相对路径、大小，每页 5 项支持翻页，空列表有提示）；点击文件后以该路径启动 `/usr/bin/easyhmi-video`，播放结束/退出后回到文件列表；播放中触摸唤出底部控制条（3 秒自动隐藏）：**Back 返回文件列表、HOME 直接返回桌面、中央按钮暂停/继续播放**，暂停时显示 `PAUSED` 徽标且画面定格，继续后音画时间线顺延不丢帧；最小 FFmpeg 6.1.2 软解（H.264/MJPEG，无 VPU）+ RGA YUV420P→BGRA8888/720P→800×450 等比缩放 + DRM 双缓冲异步 Page Flip；H.264 Baseline/Main/MJPEG 720P30 实测 0 丢帧，720P60 与 1080P 不支持（播放器拒绝 >1280×720）；当前板卡无声卡，仅视频
 - ✅ **NEON SNAKE 霓虹贪吃蛇**：滑动/方向键控制、随机障碍物、脉冲能量食物、粒子/冲击波、暂停/重开、最高分持久化
 - ✅ **ANGRY BIRDS 愤怒的小鸟**：3 关（木/冰/石结构）、拖拽弹弓 + 实时弹道预览、120Hz 固定步长物理、可破坏方块/绿猪、木屑/冰晶/石屑/粒子与冲击波、RESTART/MENU、关卡推进与失败重试
 - ✅ **确定性纯逻辑核心**：`snake-core` / `angry-core` 无 LVGL/硬件依赖，主机单元测试各 10 个，共 20 个通过
@@ -180,6 +180,7 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
   - **第 2 页（Platform & tools）**：向左滑动进入；Boot Profile 小组件（`1.19s` / `BOOT` / `POWER-ON` / Kernel 6.1.99 / UBI fastmap / C boot helper）、MCP Tools 小组件（`14` tools / `12 scenarios | 8 crates` / Rust + LVGL 9.6）、7 个平台工具应用（TEMPLATES、SCHEMAS、PROJECTS、TESTS、DEPLOY、BOOT LOG、DIAGNOSTICS）
   - 两页共享底部 5 图标 Dock（Pump HMI、Studio、Sim Lab、Video、Docs）与三键导航栏（返回/主页/多任务）；页面指示点实时反映当前页
 - 屏幕滑动切换：在桌面任意区域左右滑动即可拖动页面，松手超过 92px 阈值翻页，带 190ms ease-out 回弹动画与首尾页阻尼；滑动过程中不触发图标点击
+- 返回桌面：所有内置应用页与视频列表右上角均提供显式 **HOME** 按钮（底部三键导航 Home 同样可用）；`pump-hmi` 顶部新增 **HOME** 按钮退出并返回桌面；视频播放器 OSD 新增 **HOME**（直接回桌面）/ **BACK**（回视频列表）；NEON SNAKE / ANGRY BIRDS 通过 **MENU** 返回桌面
 - 项目模块应用（点击图标进入，带应用栏返回键与底部三键导航，统一展示项目真实能力、文档/路径与当前指标，不再使用 Phone/Email/Chrome 等占位社交应用）：
   - **Pump HMI**：真实启动 `/usr/bin/pump-hmi` 工业 RTU 泵控制器，退出后自动回到桌面原页
   - **Studio / Sim Lab / AI MCP**：Studio 六工作区、Modbus RTU/TCP + CAN + ADC/PWM 仿真与故障注入、14 个 MCP 工具和 12 个场景说明

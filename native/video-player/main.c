@@ -74,6 +74,7 @@ typedef struct {
     double paused_total;
     double osd_visible_until;
     int exit_requested;
+    int home_requested;
     double duration;
     const char *dump_osd_path;
     const char *dump_paused_path;
@@ -700,11 +701,13 @@ static void draw_osd(player_t *p, int buf_index, int paused, double elapsed,
         osd_rect(fb, stride, w, h, px0, py, fill, 4, 0x4FC3F7, 255);
     osd_circle(fb, stride, w, h, px0 + fill, py + 2, 5, 0x4FC3F7, 255);
 
-    // Back pill (left).
+    // Back pill (left) and HOME pill (return directly to desktop).
     osd_pill(fb, stride, w, h, 24, cy - 20, 128, 40, 0xFFFFFF, 38);
     osd_triangle(fb, stride, w, h, 46, cy, 60, cy - 10, 60, cy + 10,
                  0xFFFFFF, 250);
     osd_text(fb, stride, w, h, "BACK", 69, cy - 7, 2, 0xFFFFFF, 250);
+    osd_pill(fb, stride, w, h, 166, cy - 20, 116, 40, 0xFFFFFF, 38);
+    osd_text(fb, stride, w, h, "HOME", 197, cy - 7, 2, 0xFFFFFF, 250);
 
     // Center pause / play button.
     int cx = w / 2;
@@ -753,9 +756,14 @@ static void handle_tap(player_t *p, int x, int y)
         return;
     }
     p->osd_visible_until = now + 3.0;
-    // Back pill: x 24..152, around vertical center of bottom bar.
+    // Back pill: x 24..152, HOME pill: x 166..282 in bottom bar.
     int bar_cy = p->height - 36;
     if (x >= 24 && x <= 152 && y >= bar_cy - 28 && y <= bar_cy + 28) {
+        p->exit_requested = 1;
+        return;
+    }
+    if (x >= 166 && x <= 282 && y >= bar_cy - 28 && y <= bar_cy + 28) {
+        p->home_requested = 1;
         p->exit_requested = 1;
         return;
     }
@@ -1318,6 +1326,7 @@ int main(int argc, char **argv)
         p.pause_started = 0.0;
         p.paused_total = 0.0;
         p.exit_requested = 0;
+        p.home_requested = 0;
         p.osd_visible_until = now_sec() + 3.0;
         p.dumped_osd = 0;
         p.paused_dumped = 0;
@@ -1377,5 +1386,7 @@ cleanup:
     drm_teardown(&p);
     if (p.evfd >= 0)
         close(p.evfd);
+    if (p.home_requested)
+        return 42;
     return rc;
 }

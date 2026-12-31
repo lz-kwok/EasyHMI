@@ -3249,10 +3249,11 @@ fn draw_app_shell(buf: &mut [u32], dark: bool) {
             buf, w, h, 0.0, 442.0, w as f32, 38.0, 0.0, 0x0B0D11, 0x0B0D11, 255,
         );
         draw_nav_icons(buf, 0xE9EDF3, 0x0B0D11, 235);
-        // App bar back button.
+        // App bar back button + visible HOME/desktop button.
         fill_circle(buf, w, h, 40.0, 56.0, 21.0, 0x2B2F37, 255);
         draw_line_thick(buf, w, h, 43.0, 49.0, 36.0, 56.0, 2.8, 0xEEF2F6, 255);
         draw_line_thick(buf, w, h, 36.0, 56.0, 43.0, 63.0, 2.8, 0xEEF2F6, 255);
+        fill_round_rect(buf, w, h, 696.0, 36.0, 80.0, 32.0, 16.0, 0x2B2F37, 0x2B2F37, 255);
     } else {
         fill_round_rect(
             buf, w, h, 0.0, 0.0, w as f32, h as f32, 0.0, 0xF7F9FC, 0xECF1F7, 255,
@@ -3265,10 +3266,11 @@ fn draw_app_shell(buf: &mut [u32], dark: bool) {
             buf, w, h, 0.0, 442.0, w as f32, 1.0, 0.0, 0xD2DCE7, 0xD2DCE7, 255,
         );
         draw_nav_icons(buf, 0x1E2B37, 0xE3EAF2, 235);
-        // App bar back button.
+        // App bar back button + visible HOME/desktop button.
         fill_circle(buf, w, h, 40.0, 56.0, 21.0, 0xE4EBF3, 255);
         draw_line_thick(buf, w, h, 43.0, 49.0, 36.0, 56.0, 2.8, 0x1E2B37, 255);
         draw_line_thick(buf, w, h, 36.0, 56.0, 43.0, 63.0, 2.8, 0x1E2B37, 255);
+        fill_round_rect(buf, w, h, 696.0, 36.0, 80.0, 32.0, 16.0, 0xE4EBF3, 0xE4EBF3, 255);
     }
 }
 

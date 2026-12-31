@@ -19,6 +19,7 @@ const GAME_PATHS: [&str; 4] = [
     "/usr/bin/pump-hmi",
 ];
 const GAME_NAMES: [&str; 4] = ["NEON SNAKE", "ANGRY BIRDS", "VIDEO PLAYER", "PUMP HMI"];
+const GAME_VIDEO: usize = 2;
 
 fn main() {
     let timing = std::env::var_os("EASYHMI_TIMING").is_some();
@@ -147,7 +148,14 @@ fn main() {
         }
         let status = cmd.status();
         match status {
-            Ok(st) => println!("{} exited: {:?}", GAME_NAMES[idx], st.code()),
+            Ok(st) => {
+                println!("{} exited: {:?}", GAME_NAMES[idx], st.code());
+                // Video player exit code 42 means the in-player HOME button was pressed.
+                if idx == GAME_VIDEO && st.code() == Some(42) {
+                    return_page = 0;
+                    start_video_list = false;
+                }
+            }
             Err(e) => eprintln!("Failed to launch {}: {e}", GAME_PATHS[idx]),
         }
         thread::sleep(Duration::from_millis(200));

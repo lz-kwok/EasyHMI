@@ -38,6 +38,7 @@ TF 卡视频 (/mnt/sdcard/video/*.mp4|mkv|avi|mjpeg)
   - 底部控制条：左侧 **BACK** 按钮（退出播放并返回上一层文件列表）；中央圆形 **暂停/继续** 按钮；顶部进度条与右侧 `当前时间 / 总时长`；暂停时顶部显示 `PAUSED` 徽标并定格当前画面，中心按钮变为播放三角。
   - 继续播放时将暂停时长累加到 PTS 时间线（`due = wall_start + (t - pts_base) + paused_total`），不会因暂停后追赶造成连锁丢帧。
   - 控制条/暂停状态截图：`generated/screenshots/video-controls.png`、`generated/screenshots/video-paused.png`。
+  - 控制条左侧 **BACK** 返回启动器视频列表，**HOME** 直接返回桌面（播放器退出码 42，由启动器恢复 page 0）。
 - 播放器 CLI：
   - 无参数：自动发现 `/mnt/sdcard/video` 或 `/mnt/sdcard` 下首个支持扩展名的视频（命令行兼容模式）。
   - `--loop` 循环播放（Back 按钮退出）；`--touch-exit` 旧行为：任意触摸立即退出（无 OSD 控制）；`--no-sync` 不限速吞吐测试；`--threads N` 解码线程数（默认 2）；`--frames N` 限制显示帧数；`--dump FILE.ppm` 导出干净首帧；`--dump-osd FILE.ppm` 导出带播放控制条首帧；`--dump-paused FILE.ppm` 导出暂停 OSD 帧；`--list` 列出首个视频。

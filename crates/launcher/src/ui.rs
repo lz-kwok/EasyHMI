@@ -795,6 +795,10 @@ impl Ui {
             }
             return None;
         }
+        if x >= 684 && (28..90).contains(&y) {
+            self.go_home(true);
+            return None;
+        }
         if x <= 74 && (28..90).contains(&y) {
             self.go_home(false);
             return None;
@@ -840,6 +844,11 @@ impl Ui {
             } else if x < 780 {
                 self.go_home(true);
             }
+            return;
+        }
+        // Explicit HOME button: return directly to desktop page 0.
+        if x >= 684 && (28..90).contains(&y) {
+            self.go_home(true);
             return;
         }
         // App bar back arrow.
@@ -1308,6 +1317,17 @@ unsafe fn build_video_list_labels(labels: *mut sys::lv_obj_t, files: &[VideoFile
         );
         add_label(
             labels,
+            "HOME",
+            &sys::lv_font_montserrat_12,
+            0x18242E,
+            696,
+            43,
+            80,
+            18,
+            Align::Center,
+        );
+        add_label(
+            labels,
             "TF card videos",
             &sys::lv_font_montserrat_16,
             0x18242E,
@@ -1466,9 +1486,20 @@ unsafe fn build_app_labels(
             fg,
             74,
             42,
-            620,
+            600,
             30,
             Align::Left,
+        );
+        add_label(
+            labels,
+            "HOME",
+            &sys::lv_font_montserrat_12,
+            fg,
+            696,
+            43,
+            80,
+            18,
+            Align::Center,
         );
 
         let mut timer_label = std::ptr::null_mut();
