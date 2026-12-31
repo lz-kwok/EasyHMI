@@ -552,7 +552,11 @@ pub fn validate_logic(logic: &LogicModel, device: &DeviceModel) -> ValidationRep
             r.error(format!("transition '{}': on must not be empty", t.id));
         }
         if let Some(rest) = t.on.strip_prefix("command.") {
-            if !device.commands.contains_key(rest) {
+            if let Some(cmd_name) = rest.strip_suffix(".timeout") {
+                if !device.commands.contains_key(cmd_name) {
+                    r.error(format!("transition '{}': unknown timeout command '{cmd_name}'", t.id));
+                }
+            } else if !device.commands.contains_key(rest) {
                 r.error(format!("transition '{}': unknown command '{rest}'", t.id));
             } else {
                 handled_commands.insert(rest.to_string());

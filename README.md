@@ -36,7 +36,7 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 - ✅ **DRM/KMS + evdev 真机链路**：LVGL 内置 Linux DRM FBDEV（Dumb Buffer）与 evdev 后端，800×480 验证通过；运行内存 VmRSS 约 4.9–7.2MB
 - ✅ **声明式契约**：`device-capability.json`、`game-scene-v1` JSON DSL、JSON Schema 与 `validate_ui` / `inspect_ui` / `generate_ui`
 - ✅ **设备语义模型与 IR**：`device-model-v1` / `logic-model-v1` / `scene-v1` / `ir-v1` Schema，`device-model` / `easyhmi-ir` / `easyhmi-compiler` / `easyhmi-runtime-core` / `easyhmi-sim`，PC 与 RK3506 共享同一运行核心
-- ✅ **工业 RTU 垂直切片**：`examples/pump_rtu` 泵控制器工程（设备模型、状态机逻辑、场景、启动/停止与超压故障场景），PC 仿真回放与 RK3506 真机 `pump-hmi` 均通过
+- ✅ **工业 RTU 垂直切片**：`examples/pump_rtu` 泵控制器工程（设备模型、状态机逻辑、场景、启动停止、超压、参数越界、通信丢失、报警恢复场景），PC 仿真回放与 RK3506 真机 `pump-hmi` 均通过
 - ✅ **easyhmi-mcp 工具链**：设备能力、组件列表、场景校验/检查/生成、交叉构建、确定性仿真、ADB 快照、硬件测试、一键部署
 - ✅ **Agent Skill**：`easyhmi-game`（参考 OpenGame 工作流，包含 brief / 3C / Game Feel / 风格 / 验证门禁 / RK3506 目标说明）
 - ✅ **硬件验证**：DRM connector `DPI-1` 800×480@73.09Hz、Dumb Buffer/Page Flip 3286 帧 @73fps、Goodix 触摸 17 次按下/200 条事件
@@ -262,11 +262,11 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 | `validate_ui` | 校验 scene JSON（字段/布局/物理/关卡/材质/设备分辨率） |
 | `inspect_ui` | 输出 scene 结构、风格、物理、关卡、实体摘要 |
 | `generate_ui` | 生成 `scenes/<id>.json` 模板并自动校验 |
-| `build_ui` | 构建游戏/面板（RK3506 release 自动 strip）或 host core |
+| `build_ui` | 构建游戏/面板/`pump-hmi`（RK3506 release 自动 strip）或 host core |
 | `run_simulator` | 运行 `snake-core`/`angry-core` 确定性测试，返回 passed/failed |
-| `capture_screenshot` | ADB 运行 LVGL 快照并转 PNG 到 `generated/screenshots/`，默认恢复桌面；启动器支持 `view`（`page1`/`calendar`/`calculator` 等）与 `qa_taps` 回放点击/滑动 |
-| `run_ui_test` | `core` / `project` / `hardware` / `all` 验证套件（项目行为回放、ADB、DRM、触摸、进程、日志） |
-| `deploy_device` | 调用白名单部署脚本推送并启动应用，检查进程/日志/内存 |
+| `capture_screenshot` | ADB 运行 LVGL 快照并转 PNG 到 `generated/screenshots/`（支持 launcher / 游戏 / `pump-hmi`），默认恢复桌面；启动器支持 `view`（`page1`/`calendar`/`calculator` 等）与 `qa_taps` 回放点击/滑动 |
+| `run_ui_test` | `core` / `project` / `conformance` / `hardware` / `all` 验证套件（项目行为回放、PC/真机一致性、ADB、DRM、触摸、进程、日志） |
+| `deploy_device` | 调用白名单部署脚本推送并启动应用（含 `pump-hmi`），检查进程/日志/内存 |
 | `validate_project` | 校验设备工程（Device + Logic + Scene + Project）：Schema 版本、引用、条件、绑定、命令与动作 |
 | `compile_project` | 校验并编译设备工程为平台无关 IR v1（`examples/pump_rtu/generated/ir.json`） |
 | `run_behavior_sim` | 运行确定性行为场景（命令、属性变化、定时器、报警、状态断言） |

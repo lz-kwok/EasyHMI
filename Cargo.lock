@@ -253,6 +253,7 @@ version = "0.1.0"
 dependencies = [
  "easyhmi-ir",
  "easyhmi-runtime-core",
+ "easyhmi-sim",
  "rs_lvgl",
  "serde_json",
 ]

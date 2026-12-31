@@ -6,5 +6,11 @@
   "device": "device.json",
   "logic": "logic.json",
   "scene": "scene.json",
-  "scenarios": ["scenarios/start_stop.json", "scenarios/overpressure_fault.json"]
+  "scenarios": [
+    "scenarios/start_stop.json",
+    "scenarios/overpressure_fault.json",
+    "scenarios/parameter_limits.json",
+    "scenarios/comm_loss.json",
+    "scenarios/alarm_recovery.json"
+  ]
 }

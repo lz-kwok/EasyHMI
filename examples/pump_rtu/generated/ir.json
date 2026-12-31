@@ -328,6 +328,21 @@
         "actions": []
       },
       {
+        "id": "t_start_timeout",
+        "from": "starting",
+        "to": "fault",
+        "on": "command.start.timeout",
+        "after_ms": null,
+        "condition": null,
+        "actions": [
+          {
+            "type": "set_property",
+            "property": "pump_running",
+            "value": false
+          }
+        ]
+      },
+      {
         "id": "t_stop",
         "from": [
           "starting",

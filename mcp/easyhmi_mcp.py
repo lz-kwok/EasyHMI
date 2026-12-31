@@ -3,7 +3,8 @@
 
 Exposes EasyHMI embedded game/HMI toolchain to OpenGame / OpenCode / other MCP hosts:
   get_device_capabilities, list_components, validate_ui, inspect_ui, generate_ui,
-  build_ui, run_simulator, capture_screenshot, run_ui_test, deploy_device
+  build_ui, run_simulator, capture_screenshot, run_ui_test, deploy_device,
+  validate_project, compile_project, run_behavior_sim, run_replay_test
 """
 
 from __future__ import annotations
@@ -51,6 +52,13 @@ APPS = {
         "installed": "/usr/bin/angry-birds",
         "script": "deploy-angry-birds.sh",
         "description": "ANGRY BIRDS: SLINGSHOT STRIKE (Rust + LVGL 9.6 physics game)",
+    },
+    "pump-hmi": {
+        "package": "pump-hmi",
+        "binary": "pump-hmi",
+        "installed": "/usr/bin/pump-hmi",
+        "script": "deploy-pump-hmi.sh",
+        "description": "Industrial RTU pump controller vertical-slice HMI (IR + runtime-core + LVGL/DRM)",
     },
 }
 
@@ -122,7 +130,7 @@ MCP_TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "app": {"type": "string", "enum": ["neon-snake", "angry-birds", "easyhmi-launcher", "snake-core", "angry-core"]},
+                "app": {"type": "string", "enum": ["neon-snake", "angry-birds", "easyhmi-launcher", "pump-hmi", "snake-core", "angry-core"]},
                 "target": {"type": "string", "enum": ["rk3506", "host"], "default": "rk3506"},
                 "release": {"type": "boolean", "default": True},
             },
@@ -143,11 +151,11 @@ MCP_TOOLS = [
     },
     {
         "name": "capture_screenshot",
-        "description": "Capture a 800x480 LVGL snapshot from RK3506 via ADB (launcher / neon-snake / angry-birds), save as PNG under generated/screenshots, restore launcher if it was running. For the launcher, optionally jump to a home page or mini app with view (page1, calendar, calculator, clock, weather, notes, music, settings, recorder, files, maps, ...).",
+        "description": "Capture a 800x480 LVGL snapshot from RK3506 via ADB (launcher / neon-snake / angry-birds / pump-hmi), save as PNG under generated/screenshots, restore launcher if it was running. For the launcher, optionally jump to a home page or mini app with view (page1, calendar, calculator, clock, weather, notes, music, settings, recorder, files, maps, ...).",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "game": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds"], "default": "easyhmi-launcher"},
+                "game": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds", "pump-hmi"], "default": "easyhmi-launcher"},
                 "state": {"type": "string", "description": "Optional state: snake 'play'; birds 'drag' or 'flying'"},
                 "view": {"type": "string", "description": "Launcher-only view: page0, page1, video (TF card video list), calendar, calculator, clock, weather, notes, music, settings, recorder, files, maps, playstore, email, contacts, phone, messages, chrome, camera, gallery, browser, wallet, translate, radio, compass, fitness"},
                 "qa_taps": {"type": "string", "description": "Launcher-only QA input replay before snapshot, e.g. tap,113,355;tap,304,355 or swipe,700,220,100,220"},
@@ -159,11 +167,11 @@ MCP_TOOLS = [
     },
     {
         "name": "run_ui_test",
-        "description": "Run EasyHMI verification suites: deterministic core tests (core), RK3506 hardware/DRM/evdev/process checks (hardware), or both (all).",
+        "description": "Run EasyHMI verification suites: deterministic core tests (core), pump project replay scenarios (project), PC vs RK3506 pump-hmi conformance (conformance), RK3506 hardware/DRM/evdev/process checks (hardware), or all.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "suite": {"type": "string", "enum": ["core", "project", "hardware", "all"], "default": "all"}
+                "suite": {"type": "string", "enum": ["core", "project", "conformance", "hardware", "all"], "default": "all"}
             },
             "additionalProperties": False,
         },
@@ -174,7 +182,7 @@ MCP_TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "app": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds"], "default": "easyhmi-launcher"}
+                "app": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds", "pump-hmi"], "default": "easyhmi-launcher"}
             },
             "additionalProperties": False,
         },
@@ -620,7 +628,7 @@ def _device_connected() -> bool:
 
 def _kill_drm_apps():
     script = """
-    for name in easyhmi-launcher neon-snake angry-birds snake-game; do
+    for name in easyhmi-launcher neon-snake angry-birds snake-game easyhmi-video pump-hmi; do
       pid=$(pidof $name 2>/dev/null || true)
       [ -n "$pid" ] && kill $pid 2>/dev/null || true
     done
@@ -678,6 +686,8 @@ def tool_capture_screenshot(args):
         envs = ["NEON_SNAKE_SNAPSHOT=" + remote_ppm]
         if state == "play":
             envs.append("NEON_SNAKE_STATE=play")
+    elif game == "pump-hmi":
+        envs = ["EASYHMI_SNAPSHOT=" + shlex.quote(remote_ppm)]
     else:
         envs = ["NEON_BIRDS_SNAPSHOT=" + remote_ppm]
         if state in ("drag", "flying"):
@@ -727,6 +737,54 @@ def tool_capture_screenshot(args):
     }
 
 
+def _project_scenarios(project: str = "examples/pump_rtu") -> list[str]:
+    manifest = ROOT / project / "project.json"
+    try:
+        return list(json.loads(manifest.read_text(encoding="utf-8")).get("scenarios", []))
+    except Exception:
+        return []
+
+
+def _run_conformance_suite(project: str = "examples/pump_rtu") -> tuple[bool, list[dict]]:
+    """Run identical scenarios in host easyhmi-sim and RK3506 pump-hmi self-test and compare results."""
+    results = []
+    if not _device_connected():
+        return False, [{"name": "conformance:adb", "ok": False, "detail": "no ADB device connected"}]
+    build = tool_build_ui({"app": "pump-hmi", "target": "rk3506", "release": True})
+    if not build.get("ok"):
+        return False, [{"name": "conformance:build", "ok": False, "detail": str(build.get("output_tail", ""))[-600:]}]
+    binary = ROOT / "target" / TARGET / "release" / APPS["pump-hmi"]["binary"]
+    remote_bin = "/root/.easyhmi-pump-conformance"
+    rc, out = adb("push", str(binary), remote_bin, timeout=60)
+    if rc != 0:
+        return False, [{"name": "conformance:push", "ok": False, "detail": out[-600:]}]
+    adb("shell", f"chmod +x {remote_bin}")
+    all_ok = True
+    try:
+        for scenario in _project_scenarios(project):
+            name = Path(scenario).stem
+            host = _run_scenario_tool({"project": project, "scenario": scenario}, replay=False)
+            rc_dev, dev_out = adb(
+                "shell",
+                f"EASYHMI_SELF_TEST={shlex.quote(name)} {remote_bin} 2>/dev/null",
+                timeout=60,
+            )
+            device = _extract_json_object(dev_out)
+            if not isinstance(host, dict) or host.get("ok") is not True or device is None:
+                ok = False
+                detail = f"host_ok={host.get('ok') if isinstance(host, dict) else False} device_parse={device is not None} rc={rc_dev}"
+            else:
+                keys = ("ok", "scenario_id", "steps_run", "final_state", "active_alarms", "snapshot", "trace")
+                mismatches = [k for k in keys if host.get(k) != device.get(k)]
+                ok = rc_dev == 0 and not mismatches
+                detail = "identical snapshot/events" if ok else f"mismatch={mismatches}"
+            results.append({"name": f"conformance:pump_rtu:{name}", "ok": ok, "detail": detail})
+            all_ok = all_ok and ok
+    finally:
+        adb("shell", f"rm -f {remote_bin}")
+    return all_ok, results
+
+
 def tool_run_ui_test(args):
     suite = args.get("suite", "all")
     results = []
@@ -737,7 +795,7 @@ def tool_run_ui_test(args):
             results.append({"name": f"core:{core}", "ok": r.get("ok", False), "detail": f"{r.get('passed')} passed / {r.get('failed')} failed"})
             overall_ok = overall_ok and r.get("ok", False)
     if suite in ("project", "all"):
-        for scenario in ("scenarios/start_stop.json", "scenarios/overpressure_fault.json"):
+        for scenario in _project_scenarios("examples/pump_rtu") or ("scenarios/start_stop.json", "scenarios/overpressure_fault.json"):
             r = tool_run_replay_test({"project": "examples/pump_rtu", "scenario": scenario})
             ok = bool(r.get("ok", False))
             results.append({
@@ -746,6 +804,10 @@ def tool_run_ui_test(args):
                 "detail": f"deterministic={r.get('deterministic', False)} {r.get('message', '')}",
             })
             overall_ok = overall_ok and ok
+    if suite in ("conformance", "all"):
+        ok, conformance_results = _run_conformance_suite("examples/pump_rtu")
+        results.extend(conformance_results)
+        overall_ok = overall_ok and ok
     if suite in ("hardware", "all"):
         if not _device_connected():
             results.append({"name": "hardware:adb", "ok": False, "detail": "no ADB device connected"})
@@ -755,7 +817,7 @@ def tool_run_ui_test(args):
             cond = "connected" in out and "800x480" in out and "Goodix" in out and "event0" in out
             results.append({"name": "hardware:display+touch", "ok": cond, "detail": out.strip().replace("\n", " | ")[:400]})
             overall_ok = overall_ok and cond
-            rc, ps = adb("shell", "pidof easyhmi-launcher neon-snake angry-birds 2>/dev/null || true")
+            rc, ps = adb("shell", "pidof easyhmi-launcher neon-snake angry-birds pump-hmi 2>/dev/null || true")
             results.append({"name": "hardware:drm_process", "ok": bool(ps.strip()), "detail": f"running pids: {ps.strip() or 'none'}"})
             if not ps.strip():
                 # Not a hard DRM failure, but useful info; mark false for UI test.

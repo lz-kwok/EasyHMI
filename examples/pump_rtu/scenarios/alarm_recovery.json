@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "id": "alarm_recovery",
+  "description": "Non-latched over-temperature clears automatically; latched over-pressure stays active until acknowledged after condition clears, then reset_fault recovers",
+  "steps": [
+    {"at_ms": 0, "action": "command", "name": "start", "expect": "accepted"},
+    {"at_ms": 400, "action": "expect_state", "value": "running"},
+    {"at_ms": 420, "action": "set_property", "name": "temperature", "value": 85.0, "expect": "accepted"},
+    {"at_ms": 420, "action": "expect_alarm", "name": "over_temperature", "active": true},
+    {"at_ms": 440, "action": "set_property", "name": "temperature", "value": 70.0, "expect": "accepted"},
+    {"at_ms": 440, "action": "expect_alarm", "name": "over_temperature", "active": false},
+    {"at_ms": 460, "action": "set_property", "name": "pressure", "value": 1.7, "expect": "accepted"},
+    {"at_ms": 460, "action": "expect_alarm", "name": "over_pressure", "active": true},
+    {"at_ms": 460, "action": "expect_state", "value": "fault"},
+    {"at_ms": 480, "action": "set_property", "name": "pressure", "value": 0.8, "expect": "accepted"},
+    {"at_ms": 480, "action": "expect_alarm", "name": "over_pressure", "active": true},
+    {"at_ms": 500, "action": "command", "name": "reset_fault", "expect": "rejected"},
+    {"at_ms": 500, "action": "expect_state", "value": "fault"},
+    {"at_ms": 510, "action": "command", "name": "acknowledge_alarm", "expect": "accepted"},
+    {"at_ms": 510, "action": "expect_alarm", "name": "over_pressure", "active": false},
+    {"at_ms": 520, "action": "command", "name": "reset_fault", "expect": "accepted"},
+    {"at_ms": 520, "action": "expect_state", "value": "stopped"}
+  ]
+}

@@ -20,7 +20,7 @@
           "id": {"type": "string"},
           "from": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
           "to": {"type": "string"},
-          "on": {"type": "string", "description": "command.<name>, timer, alarm.<id>, property.<name>, or custom event"},
+          "on": {"type": "string", "description": "command.<name>, command.<name>.timeout, timer, alarm.<id>, property.<name>, or custom event"},
           "after_ms": {"type": "integer", "minimum": 0},
           "condition": {"$ref": "device-model-v1.schema.json#/$defs/condition"},
           "actions": {

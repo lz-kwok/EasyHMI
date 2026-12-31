@@ -44,6 +44,12 @@ pub struct RuntimeSnapshot {
 }
 
 #[derive(Debug, Clone)]
+struct PendingCommand {
+    name: String,
+    deadline_ms: u64,
+}
+
+#[derive(Debug, Clone)]
 pub struct Runtime {
     device: DeviceModel,
     logic: LogicModel,
@@ -54,6 +60,7 @@ pub struct Runtime {
     alarms: BTreeMap<String, AlarmState>,
     events: Vec<RuntimeEvent>,
     queue: VecDeque<String>,
+    pending_command: Option<PendingCommand>,
 }
 
 impl Runtime {
@@ -77,6 +84,7 @@ impl Runtime {
             alarms,
             events: Vec::new(),
             queue: VecDeque::new(),
+            pending_command: None,
         };
         rt.log("state", &initial_state.clone(), "initial");
         rt.settle();
@@ -206,7 +214,38 @@ impl Runtime {
                     best = Some((due, idx));
                 }
             }
-            if let Some((due, idx)) = best {
+            let timer_due = best.map(|(due, _)| due);
+            let timeout_due = self
+                .pending_command
+                .as_ref()
+                .map(|pending| pending.deadline_ms)
+                .filter(|deadline| *deadline <= target_ms);
+            // A timer due at the same instant completes the command before the deadline.
+            let timeout_first = match (timeout_due, timer_due) {
+                (Some(deadline), Some(tdue)) => deadline < tdue,
+                (Some(_), None) => true,
+                _ => false,
+            };
+            if timeout_first {
+                let deadline = timeout_due.unwrap_or(self.now_ms);
+                if let Some(pending) = self.pending_command.take() {
+                    self.now_ms = deadline;
+                    self.log(
+                        "command_timeout",
+                        &pending.name,
+                        format!("deadline {}ms exceeded", deadline),
+                    );
+                    self.queue
+                        .push_back(format!("command.{}.timeout", pending.name));
+                    self.settle();
+                }
+                if let Some((due, idx)) = best {
+                    if due <= self.now_ms {
+                        self.apply_transition(&self.logic.transitions[idx].clone());
+                        self.settle();
+                    }
+                }
+            } else if let Some((due, idx)) = best {
                 self.now_ms = due;
                 self.apply_transition(&self.logic.transitions[idx].clone());
                 self.settle();
@@ -257,9 +296,18 @@ impl Runtime {
         if !self.has_matching_transition(&event) {
             return self.reject(name, "no matching transition");
         }
+        let before_state = self.state.clone();
         self.log("command", name, "accepted");
         self.queue.push_back(event);
         self.settle();
+        if let Some(timeout_ms) = cmd.timeout_ms {
+            if self.state != before_state && self.has_timer_from_current() {
+                self.pending_command = Some(PendingCommand {
+                    name: name.to_string(),
+                    deadline_ms: self.now_ms.saturating_add(timeout_ms),
+                });
+            }
+        }
         CommandOutcome {
             accepted: true,
             command: name.to_string(),
@@ -280,6 +328,13 @@ impl Runtime {
             command: name.to_string(),
             reason,
         }
+    }
+
+    fn has_timer_from_current(&self) -> bool {
+        self.logic
+            .transitions
+            .iter()
+            .any(|t| t.on == "timer" && t.from.contains(&self.state))
     }
 
     fn has_matching_transition(&self, event: &str) -> bool {
@@ -311,6 +366,8 @@ impl Runtime {
     }
 
     fn apply_transition(&mut self, t: &Transition) {
+        // Any transition after the initiating command completes or cancels its timeout.
+        self.pending_command = None;
         let old = self.state.clone();
         self.state = t.to.clone();
         self.state_entered_ms = self.now_ms;

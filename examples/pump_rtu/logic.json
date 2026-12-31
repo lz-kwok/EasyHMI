@@ -20,6 +20,13 @@
       "after_ms": 300
     },
     {
+      "id": "t_start_timeout",
+      "from": "starting",
+      "to": "fault",
+      "on": "command.start.timeout",
+      "actions": [{"type": "set_property", "property": "pump_running", "value": false}]
+    },
+    {
       "id": "t_stop",
       "from": ["starting", "running"],
       "to": "stopped",

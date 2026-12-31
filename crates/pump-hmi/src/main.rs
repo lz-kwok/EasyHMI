@@ -3,6 +3,7 @@
 
 use easyhmi_ir::IrProject;
 use easyhmi_runtime_core::Runtime;
+use easyhmi_sim::{run_scenario, Scenario};
 use rs_lvgl::sys;
 use serde_json::json;
 use std::ffi::CString;
@@ -10,6 +11,11 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 const IR_JSON: &str = include_str!("../../../examples/pump_rtu/generated/ir.json");
+const SCENARIO_START_STOP: &str = include_str!("../../../examples/pump_rtu/scenarios/start_stop.json");
+const SCENARIO_OVERPRESSURE: &str = include_str!("../../../examples/pump_rtu/scenarios/overpressure_fault.json");
+const SCENARIO_PARAMETER_LIMITS: &str = include_str!("../../../examples/pump_rtu/scenarios/parameter_limits.json");
+const SCENARIO_COMM_LOSS: &str = include_str!("../../../examples/pump_rtu/scenarios/comm_loss.json");
+const SCENARIO_ALARM_RECOVERY: &str = include_str!("../../../examples/pump_rtu/scenarios/alarm_recovery.json");
 const COMMANDS: [&str; 4] = ["start", "stop", "acknowledge_alarm", "reset_fault"];
 
 static PENDING_CMD: AtomicI32 = AtomicI32::new(-1);
@@ -126,7 +132,33 @@ fn fmt_value(v: Option<&serde_json::Value>, unit: &str) -> String {
     if unit.is_empty() { text } else { format!("{text} {unit}") }
 }
 
+fn maybe_run_self_test() -> Option<i32> {
+    let name = std::env::var("EASYHMI_SELF_TEST").ok()?;
+    let text = match name.as_str() {
+        "start_stop" => SCENARIO_START_STOP,
+        "overpressure_fault" => SCENARIO_OVERPRESSURE,
+        "parameter_limits" => SCENARIO_PARAMETER_LIMITS,
+        "comm_loss" => SCENARIO_COMM_LOSS,
+        "alarm_recovery" => SCENARIO_ALARM_RECOVERY,
+        other => {
+            eprintln!("unknown EASYHMI_SELF_TEST scenario: {other}");
+            return Some(2);
+        }
+    };
+    let ir: IrProject = serde_json::from_str(IR_JSON).expect("embedded IR JSON");
+    let scenario: Scenario = serde_json::from_str(text).expect("embedded scenario JSON");
+    let result = run_scenario(&ir, &scenario);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&result).unwrap_or_default()
+    );
+    Some(if result.ok { 0 } else { 1 })
+}
+
 fn main() {
+    if let Some(code) = maybe_run_self_test() {
+        std::process::exit(code);
+    }
     let timing = std::env::var_os("EASYHMI_TIMING").is_some();
     let t0 = Instant::now();
     let ir: IrProject = serde_json::from_str(IR_JSON).expect("embedded IR JSON");
@@ -245,13 +277,12 @@ fn main() {
             runtime.set_property("temperature", json!((temperature * 10.0).round() / 10.0));
             runtime.set_property("flow", json!((flow * 100.0).round() / 100.0));
         }
-        if let Ok(idx) = i32::try_from(PENDING_CMD.swap(-1, Ordering::SeqCst)) {
-            if idx >= 0 && (idx as usize) < COMMANDS.len() {
-                let cmd = COMMANDS[idx as usize];
-                let out = runtime.execute_command(cmd);
-                eprintln!("command {cmd}: {out:?}");
-                unsafe { set_text(ui.command_label, &format!("cmd: {cmd} -> {}", if out.accepted { "OK" } else { "REJECTED" })) };
-            }
+        let pending_idx = PENDING_CMD.swap(-1, Ordering::SeqCst);
+        if pending_idx >= 0 && (pending_idx as usize) < COMMANDS.len() {
+            let cmd = COMMANDS[pending_idx as usize];
+            let out = runtime.execute_command(cmd);
+            eprintln!("command {cmd}: {out:?}");
+            unsafe { set_text(ui.command_label, &format!("cmd: {cmd} -> {}", if out.accepted { "OK" } else { "REJECTED" })) };
         }
         if runtime.state() != last_logged_state {
             last_logged_state = runtime.state().to_string();

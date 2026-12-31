@@ -72,3 +72,80 @@ fn preconditions_and_warnings_work() {
     assert!(rt.execute_command("stop").accepted);
     assert_eq!(rt.state(), "stopped");
 }
+
+#[test]
+fn parameter_limits_and_comm_loss_scenarios_pass() {
+    let compiled = compile_project_dir(&project_dir());
+    let ir = compiled.ir.expect("IR");
+    for rel in ["scenarios/parameter_limits.json", "scenarios/comm_loss.json", "scenarios/alarm_recovery.json"] {
+        let scenario = load_scenario(rel);
+        let result = run_scenario(&ir, &scenario);
+        assert!(result.ok, "{rel} failures: {:?}", result.failures);
+    }
+}
+
+#[test]
+fn command_timeout_enters_fault_and_timer_at_deadline_still_completes() {
+    let compiled = compile_project_dir(&project_dir());
+    let mut ir = compiled.ir.expect("IR");
+    // Make the start timer exceed command.start timeout_ms (1000ms).
+    let timer = ir
+        .logic
+        .transitions
+        .iter_mut()
+        .find(|t| t.id == "t_started")
+        .expect("t_started");
+    timer.after_ms = Some(2000);
+    let mut rt = easyhmi_runtime_core::Runtime::new(&ir);
+    assert!(rt.execute_command("start").accepted);
+    rt.advance_to(999).unwrap();
+    assert_eq!(rt.state(), "starting");
+    assert_eq!(rt.property("pump_running").and_then(|v| v.as_bool()), Some(true));
+    rt.advance_to(1000).unwrap();
+    assert_eq!(rt.state(), "fault");
+    assert_eq!(rt.property("pump_running").and_then(|v| v.as_bool()), Some(false));
+    assert!(rt.events().iter().any(|e| e.kind == "command_timeout" && e.name == "start"));
+    assert!(rt.events().iter().any(|e| e.kind == "transition" && e.name == "t_start_timeout"));
+
+    // A timer due exactly at the timeout deadline wins over the timeout.
+    let compiled = compile_project_dir(&project_dir());
+    let mut ir = compiled.ir.expect("IR");
+    let timer = ir
+        .logic
+        .transitions
+        .iter_mut()
+        .find(|t| t.id == "t_started")
+        .expect("t_started");
+    timer.after_ms = Some(1000);
+    let mut rt = easyhmi_runtime_core::Runtime::new(&ir);
+    assert!(rt.execute_command("start").accepted);
+    rt.advance_to(1000).unwrap();
+    assert_eq!(rt.state(), "running");
+    assert!(!rt.events().iter().any(|e| e.kind == "command_timeout"));
+}
+
+#[test]
+fn power_loss_restart_restores_initial_state() {
+    let compiled = compile_project_dir(&project_dir());
+    let ir = compiled.ir.expect("IR");
+    let mut rt = easyhmi_runtime_core::Runtime::new(&ir);
+    assert!(rt.execute_command("start").accepted);
+    rt.advance_to(400).unwrap();
+    assert_eq!(rt.state(), "running");
+    rt.set_property("pressure", serde_json::json!(1.2));
+    rt.set_property("temperature", serde_json::json!(60.0));
+    rt.set_property("flow", serde_json::json!(10.0));
+    assert_eq!(rt.property("pump_running").and_then(|v| v.as_bool()), Some(true));
+
+    // Simulate power loss by creating a fresh runtime from the same IR.
+    let restarted = easyhmi_runtime_core::Runtime::new(&ir);
+    assert_eq!(restarted.now_ms(), 0);
+    assert_eq!(restarted.state(), "stopped");
+    assert_eq!(restarted.property("pump_running").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(restarted.property("pressure").and_then(|v| v.as_f64()), Some(0.1));
+    assert_eq!(restarted.property("temperature").and_then(|v| v.as_f64()), Some(25.0));
+    assert_eq!(restarted.property("flow").and_then(|v| v.as_f64()), Some(0.0));
+    assert!(restarted.active_alarms().is_empty());
+    assert_eq!(restarted.events().len(), 1);
+    assert_eq!(restarted.events()[0].kind, "state");
+}

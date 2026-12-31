@@ -79,7 +79,7 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
             break;
         }
         let mut ok = true;
-        let detail;
+        let mut detail;
         match step.action.as_str() {
             "command" => {
                 let name = step.name.as_deref().unwrap_or("");
@@ -100,6 +100,17 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
                 detail = format!("property {name}={current:?} changed={changed}");
                 if current.is_none() {
                     ok = false;
+                }
+                match step.expect.as_deref() {
+                    Some("accepted") if !changed => {
+                        ok = false;
+                        detail = format!("{detail}; expected accepted");
+                    }
+                    Some("rejected") if changed => {
+                        ok = false;
+                        detail = format!("{detail}; expected rejected");
+                    }
+                    _ => {}
                 }
             }
             "expect_state" => {
