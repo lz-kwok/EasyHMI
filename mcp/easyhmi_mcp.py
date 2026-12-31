@@ -765,6 +765,10 @@ def _run_protocol_suite(project: str = "examples/pump_rtu") -> tuple[bool, list[
         "scenarios/modbus_faults.json",
         "scenarios/local_io.json",
         "scenarios/sensor_noise.json",
+        "scenarios/modbus_tcp_faults.json",
+        "scenarios/can_bus.json",
+        "scenarios/adc_pwm.json",
+        "scenarios/watchdog_restart.json",
     ):
         name = Path(scenario).stem
         rc, report, out = _run_sim_cli(project, scenario, ["--report"])
@@ -821,6 +825,10 @@ def _run_conformance_suite(project: str = "examples/pump_rtu") -> tuple[bool, li
         return False, [{"name": "conformance:push", "ok": False, "detail": out[-600:]}]
     adb("shell", f"chmod +x {remote_bin}")
     all_ok = True
+    tmp_dir = Path(tempfile.mkdtemp(prefix="easyhmi-board-rec-"))
+    board_replay_total = 0
+    board_replay_ok = 0
+    board_replay_failures = []
     try:
         for scenario in _project_scenarios(project):
             name = Path(scenario).stem
@@ -841,8 +849,36 @@ def _run_conformance_suite(project: str = "examples/pump_rtu") -> tuple[bool, li
                 detail = "identical snapshot/events" if ok else f"mismatch={mismatches}"
             results.append({"name": f"conformance:pump_rtu:{name}", "ok": ok, "detail": detail})
             all_ok = all_ok and ok
+
+            # Capture a recording produced on RK3506 and replay it on the PC simulator.
+            board_replay_total += 1
+            rc_rec, rec_out = adb(
+                "shell",
+                f"EASYHMI_RECORD={shlex.quote(name)} {remote_bin} 2>/dev/null",
+                timeout=60,
+            )
+            recording = _extract_json_object(rec_out)
+            if rc_rec != 0 or not isinstance(recording, dict):
+                board_replay_failures.append(f"{name}:record_failed")
+                continue
+            rec_path = tmp_dir / f"{name}.recording.json"
+            rec_path.write_text(json.dumps(recording, ensure_ascii=False) + "\n", encoding="utf-8")
+            rc_rep, diff, _ = _run_sim_cli(project, scenario, ["--replay-recording", str(rec_path)])
+            if rc_rep == 0 and isinstance(diff, dict) and diff.get("ok") is True and not diff.get("differences"):
+                board_replay_ok += 1
+            else:
+                board_replay_failures.append(f"{name}:diff")
+        replay_ok = board_replay_total > 0 and board_replay_ok == board_replay_total
+        detail = (
+            f"{board_replay_ok}/{board_replay_total} board recordings replayed on PC, 0 diffs"
+            if replay_ok
+            else f"failures={board_replay_failures}"
+        )
+        results.append({"name": "conformance:pump_rtu:board_capture_replay", "ok": replay_ok, "detail": detail})
+        all_ok = all_ok and replay_ok
     finally:
         adb("shell", f"rm -f {remote_bin}")
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     return all_ok, results
 
 

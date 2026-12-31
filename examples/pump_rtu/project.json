@@ -14,7 +14,11 @@
     "scenarios/alarm_recovery.json",
     "scenarios/modbus_faults.json",
     "scenarios/local_io.json",
-    "scenarios/sensor_noise.json"
+    "scenarios/sensor_noise.json",
+    "scenarios/modbus_tcp_faults.json",
+    "scenarios/can_bus.json",
+    "scenarios/adc_pwm.json",
+    "scenarios/watchdog_restart.json"
   ],
   "simulation": "simulation.json"
 }

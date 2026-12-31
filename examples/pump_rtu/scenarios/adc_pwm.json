@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "id": "adc_pwm",
+  "description": "Analog ADC input scaling/range checks and PWM output duty readback",
+  "steps": [
+    {"at_ms": 0, "action": "adc_write", "channel": "AIN0", "value": 1365, "expect": "ok"},
+    {"at_ms": 0, "action": "expect_property", "name": "pressure", "value": 1.0},
+    {"at_ms": 10, "action": "adc_write", "channel": "AIN0", "value": 4096, "expect": "out_of_range"},
+    {"at_ms": 10, "action": "expect_property", "name": "pressure", "value": 1.0},
+    {"at_ms": 20, "action": "adc_write", "channel": "AIN1", "value": 0, "expect": "ok"},
+    {"at_ms": 20, "action": "expect_property", "name": "temperature", "value": -20.0},
+    {"at_ms": 30, "action": "set_property", "name": "flow", "value": 50.0, "expect": "accepted"},
+    {"at_ms": 30, "action": "pwm_read", "channel": "PWM0", "value": 50.0},
+    {"at_ms": 40, "action": "set_property", "name": "flow", "value": 100.0, "expect": "accepted"},
+    {"at_ms": 40, "action": "pwm_read", "channel": "PWM0", "value": 100.0}
+  ]
+}

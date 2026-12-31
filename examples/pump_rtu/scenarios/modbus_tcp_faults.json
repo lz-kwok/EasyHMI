@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "id": "modbus_tcp_faults",
+  "description": "Modbus TCP register/coil transactions with timeout, connection refused, offline and recovery",
+  "steps": [
+    {"at_ms": 0, "action": "modbus_write_holding", "transport": "tcp", "address": 0, "value": 120, "expect": "ok"},
+    {"at_ms": 0, "action": "expect_property", "name": "pressure", "value": 1.2},
+    {"at_ms": 10, "action": "modbus_fault", "transport": "tcp", "fault": "timeout"},
+    {"at_ms": 10, "action": "modbus_write_holding", "transport": "tcp", "address": 0, "value": 180, "expect": "timeout"},
+    {"at_ms": 10, "action": "expect_property", "name": "pressure", "value": 1.2},
+    {"at_ms": 10, "action": "expect_alarm", "name": "over_pressure", "active": false},
+    {"at_ms": 20, "action": "modbus_fault", "transport": "tcp", "fault": "connection_refused"},
+    {"at_ms": 20, "action": "modbus_write_coil", "transport": "tcp", "address": 0, "value": true, "expect": "connection_refused"},
+    {"at_ms": 20, "action": "expect_property", "name": "pump_running", "value": false},
+    {"at_ms": 30, "action": "modbus_fault", "transport": "tcp", "fault": "offline"},
+    {"at_ms": 30, "action": "modbus_read_holding", "transport": "tcp", "address": 0, "expect": "offline"},
+    {"at_ms": 40, "action": "modbus_fault", "transport": "tcp", "fault": "online"},
+    {"at_ms": 40, "action": "modbus_write_holding", "transport": "tcp", "address": 2, "value": 500, "expect": "ok"},
+    {"at_ms": 40, "action": "expect_property", "name": "flow", "value": 5.0},
+    {"at_ms": 40, "action": "modbus_read_holding", "transport": "tcp", "address": 2, "value": 500}
+  ]
+}

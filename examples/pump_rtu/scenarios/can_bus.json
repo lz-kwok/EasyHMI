@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "can_bus",
+  "description": "CAN frame simulation: overload frame faults pump, bus-off drops frames, online restore and unknown frame reporting",
+  "steps": [
+    {"at_ms": 0, "action": "command", "name": "start", "expect": "accepted"},
+    {"at_ms": 400, "action": "expect_state", "value": "running"},
+    {"at_ms": 410, "action": "can_send", "frame_id": 257, "value": true, "expect": "ok"},
+    {"at_ms": 410, "action": "expect_state", "value": "fault"},
+    {"at_ms": 410, "action": "expect_alarm", "name": "overload", "active": true},
+    {"at_ms": 410, "action": "expect_property", "name": "pump_running", "value": false},
+    {"at_ms": 420, "action": "can_fault", "fault": "bus_off"},
+    {"at_ms": 420, "action": "can_send", "frame_id": 258, "value": false, "expect": "bus_off"},
+    {"at_ms": 430, "action": "can_fault", "fault": "online"},
+    {"at_ms": 430, "action": "can_send", "frame_id": 999, "value": true, "expect": "unknown_frame"},
+    {"at_ms": 440, "action": "can_send", "frame_id": 258, "value": false, "expect": "ok"},
+    {"at_ms": 440, "action": "expect_alarm", "name": "communication_lost", "active": true},
+    {"at_ms": 450, "action": "can_send", "frame_id": 258, "value": true, "expect": "ok"},
+    {"at_ms": 450, "action": "expect_alarm", "name": "communication_lost", "active": false},
+    {"at_ms": 460, "action": "can_send", "frame_id": 257, "value": false, "expect": "ok"},
+    {"at_ms": 460, "action": "expect_alarm", "name": "overload", "active": true},
+    {"at_ms": 470, "action": "command", "name": "acknowledge_alarm", "expect": "accepted"},
+    {"at_ms": 470, "action": "expect_alarm", "name": "overload", "active": false},
+    {"at_ms": 480, "action": "command", "name": "reset_fault", "expect": "accepted"},
+    {"at_ms": 480, "action": "expect_state", "value": "stopped"}
+  ]
+}

@@ -25,7 +25,11 @@ examples/pump_rtu/
 │   ├── alarm_recovery.json
 │   ├── modbus_faults.json
 │   ├── local_io.json
-│   └── sensor_noise.json
+│   ├── sensor_noise.json
+│   ├── modbus_tcp_faults.json
+│   ├── can_bus.json
+│   ├── adc_pwm.json
+│   └── watchdog_restart.json
 ├── simulation.json          # Modbus/DI-DO/传感器噪声仿真配置（编译进 IR）
 └── generated/ir.json       # 由 easyhmi-compiler 生成并提交，供 pump-hmi 静态嵌入
 ```
@@ -71,9 +75,9 @@ print(m.HANDLERS["deploy_device"]({"app": "pump-hmi"}))
 
 ## 4. 验收记录
 
-- 主机单元/集成测试：8 个泵切片基础测试 + 6 个阶段 2 仿真测试通过（Modbus 缩放/故障注入、DI/DO、传感器噪声、录制回放差异定位、覆盖率报告等）
-- PC 仿真：8 个场景均通过（含 `modbus_faults`、`local_io`、`sensor_noise`），连续两次运行快照/事件完全一致；阶段 2 详情见 `docs/stage2-simulation.md`
-- PC/RK3506 一致性：`run_ui_test suite=conformance` 在主机 `easyhmi-sim` 与 RK3506 `pump-hmi` 自检上运行同一组 8 个场景，`final_state`、`active_alarms`、`snapshot` 与 `trace` 逐项一致
+- 主机单元/集成测试：8 个泵切片基础测试 + 8 个阶段 2 仿真测试通过（Modbus RTU/TCP、DI/DO、CAN、ADC/PWM、传感器噪声、看门狗、录制回放差异定位、覆盖率报告等）
+- PC 仿真：12 个场景均通过（含 Modbus RTU/TCP、DI/DO、CAN、ADC/PWM、传感器噪声、看门狗重启），连续两次运行快照/事件完全一致；阶段 2 详情见 `docs/stage2-simulation.md`
+- PC/RK3506 一致性：`run_ui_test suite=conformance` 在主机 `easyhmi-sim` 与 RK3506 `pump-hmi` 自检上运行同一组 12 个场景，`final_state`、`active_alarms`、`snapshot` 与 `trace` 逐项一致；12/12 真机录制回放 PC 0 差异
 - 真机渲染与部署：MCP `capture_screenshot(game=pump-hmi)` 生成 800×480 PNG 到 `generated/screenshots/pump-hmi.png` 并恢复桌面；MCP `deploy_device(app=pump-hmi)` 部署到 `/usr/bin/pump-hmi`，进程运行、VmRSS 约 5.3 MiB
 - 真机自动演示：从 `stopped → starting → running → fault`，4000ms 时活动报警为 `over_pressure`，退出码 0
 - 既有基线：`easyhmi-launcher` 恢复运行，ADB、显示/触摸、进程日志检查通过；启动优化结果见 `docs/boot-optimization.md`
@@ -81,6 +85,6 @@ print(m.HANDLERS["deploy_device"]({"app": "pump-hmi"}))
 
 ## 5. 已知边界与后续
 
-- 当前仿真覆盖属性注入、命令超时、定时器、报警和状态断言；传感器噪声、Modbus/CAN 协议故障、看门狗与录制回放留待阶段 2
+- 当前仿真覆盖属性注入、命令超时、定时器、报警、Modbus RTU/TCP、本地 DI/DO、CAN、ADC/PWM、传感器噪声、看门狗重启与录制回放；更长周期现场采集与 UART 等协议留待后续
 - `pump-hmi` 为垂直切片演示程序，未替换现有桌面启动流程；按钮/触摸复用同一 Runtime 命令接口；`deploy_device` 测试后需重新启动桌面（`/usr/bin/easyhmi-boot`）
 - 新增工程的 MCP 工具：`validate_project`、`compile_project`、`run_behavior_sim`、`run_replay_test`；`build_ui` / `capture_screenshot` / `deploy_device` 白名单已加入 `pump-hmi`

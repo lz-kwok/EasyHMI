@@ -143,3 +143,66 @@ fn report_reports_transition_alarm_and_command_coverage() {
     assert!(coverage.transitions_visited.contains(&"t_fault_overpressure".to_string()));
     assert!(coverage.transitions_missed.len() <= coverage.transitions_total);
 }
+
+#[test]
+fn stage2_extended_scenarios_pass() {
+    let ir = load_ir();
+    for rel in [
+        "scenarios/modbus_tcp_faults.json",
+        "scenarios/can_bus.json",
+        "scenarios/adc_pwm.json",
+        "scenarios/watchdog_restart.json",
+    ] {
+        let scenario = load_scenario(rel);
+        let result = run_scenario(&ir, &scenario);
+        assert!(result.ok, "{rel} failures: {:?}", result.failures);
+    }
+}
+
+#[test]
+fn modbus_tcp_can_adc_pwm_adapters_work() {
+    use easyhmi_sim::protocol::{AdcSim, CanError, CanSim, ModbusTcpSim, PwmSim};
+
+    let ir = load_ir();
+
+    // Modbus TCP shares register semantics and supports connection-refused faults.
+    let mut rt = Runtime::new(&ir);
+    let mut tcp = ModbusTcpSim::from_ir_tcp(&ir);
+    assert_eq!(tcp.unit_id(), 1);
+    assert!(tcp.write_holding(&mut rt, 0, 120).unwrap());
+    assert_eq!(rt.property("pressure").and_then(|v| v.as_f64()), Some(1.2));
+    tcp.inject_fault(ModbusFault::ConnectionRefused);
+    assert_eq!(
+        tcp.write_coil(&mut rt, 0, true),
+        Err(ModbusError::Fault(ModbusFault::ConnectionRefused))
+    );
+    assert_eq!(rt.property("pump_running").and_then(|v| v.as_bool()), Some(false));
+    tcp.set_offline(true);
+    assert_eq!(tcp.read_holding(&rt, 0), Err(ModbusError::Fault(ModbusFault::Offline)));
+    tcp.set_offline(false);
+    assert_eq!(tcp.read_holding(&rt, 0), Ok(120));
+
+    // CAN frames drive boolean properties and support bus-off.
+    let mut rt = Runtime::new(&ir);
+    let mut can = CanSim::from_ir(&ir);
+    assert!(can.send_frame(&mut rt, 257, &json!(true)).unwrap());
+    assert!(rt.alarm("overload").map(|a| a.active).unwrap_or(false));
+    can.set_bus_off(true);
+    assert_eq!(can.send_frame(&mut rt, 258, &json!(false)), Err(CanError::BusOff));
+    can.set_bus_off(false);
+    assert_eq!(can.send_frame(&mut rt, 999, &json!(true)), Err(CanError::UnknownFrame));
+    assert_eq!(can.send_frame(&mut rt, 258, &json!(false)), Ok(true));
+    assert!(rt.alarm("communication_lost").map(|a| a.active).unwrap_or(false));
+
+    // ADC raw counts scale into physical range; PWM maps property back to duty.
+    let mut rt = Runtime::new(&ir);
+    let mut adc = AdcSim::from_ir(&ir);
+    let pwm = PwmSim::from_ir(&ir);
+    assert_eq!(adc.write_raw(&mut rt, "AIN0", 1365), Ok(1.0));
+    assert_eq!(rt.property("pressure").and_then(|v| v.as_f64()), Some(1.0));
+    assert!(adc.write_raw(&mut rt, "AIN0", 4096).is_err());
+    assert_eq!(adc.write_raw(&mut rt, "AIN1", 0), Ok(-20.0));
+    rt.set_property("flow", json!(50.0));
+    assert_eq!(pwm.duty_percent(&rt, "PWM0"), Ok(50.0));
+    assert!(pwm.duty_percent(&rt, "PWM9").is_err());
+}

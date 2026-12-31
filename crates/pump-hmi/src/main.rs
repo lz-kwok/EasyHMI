@@ -19,6 +19,10 @@ const SCENARIO_ALARM_RECOVERY: &str = include_str!("../../../examples/pump_rtu/s
 const SCENARIO_MODBUS_FAULTS: &str = include_str!("../../../examples/pump_rtu/scenarios/modbus_faults.json");
 const SCENARIO_LOCAL_IO: &str = include_str!("../../../examples/pump_rtu/scenarios/local_io.json");
 const SCENARIO_SENSOR_NOISE: &str = include_str!("../../../examples/pump_rtu/scenarios/sensor_noise.json");
+const SCENARIO_MODBUS_TCP_FAULTS: &str = include_str!("../../../examples/pump_rtu/scenarios/modbus_tcp_faults.json");
+const SCENARIO_CAN_BUS: &str = include_str!("../../../examples/pump_rtu/scenarios/can_bus.json");
+const SCENARIO_ADC_PWM: &str = include_str!("../../../examples/pump_rtu/scenarios/adc_pwm.json");
+const SCENARIO_WATCHDOG_RESTART: &str = include_str!("../../../examples/pump_rtu/scenarios/watchdog_restart.json");
 const COMMANDS: [&str; 4] = ["start", "stop", "acknowledge_alarm", "reset_fault"];
 
 static PENDING_CMD: AtomicI32 = AtomicI32::new(-1);
@@ -135,21 +139,43 @@ fn fmt_value(v: Option<&serde_json::Value>, unit: &str) -> String {
     if unit.is_empty() { text } else { format!("{text} {unit}") }
 }
 
+fn scenario_text(name: &str) -> Option<&'static str> {
+    match name {
+        "start_stop" => Some(SCENARIO_START_STOP),
+        "overpressure_fault" => Some(SCENARIO_OVERPRESSURE),
+        "parameter_limits" => Some(SCENARIO_PARAMETER_LIMITS),
+        "comm_loss" => Some(SCENARIO_COMM_LOSS),
+        "alarm_recovery" => Some(SCENARIO_ALARM_RECOVERY),
+        "modbus_faults" => Some(SCENARIO_MODBUS_FAULTS),
+        "local_io" => Some(SCENARIO_LOCAL_IO),
+        "sensor_noise" => Some(SCENARIO_SENSOR_NOISE),
+        "modbus_tcp_faults" => Some(SCENARIO_MODBUS_TCP_FAULTS),
+        "can_bus" => Some(SCENARIO_CAN_BUS),
+        "adc_pwm" => Some(SCENARIO_ADC_PWM),
+        "watchdog_restart" => Some(SCENARIO_WATCHDOG_RESTART),
+        _ => None,
+    }
+}
+
 fn maybe_run_self_test() -> Option<i32> {
-    let name = std::env::var("EASYHMI_SELF_TEST").ok()?;
-    let text = match name.as_str() {
-        "start_stop" => SCENARIO_START_STOP,
-        "overpressure_fault" => SCENARIO_OVERPRESSURE,
-        "parameter_limits" => SCENARIO_PARAMETER_LIMITS,
-        "comm_loss" => SCENARIO_COMM_LOSS,
-        "alarm_recovery" => SCENARIO_ALARM_RECOVERY,
-        "modbus_faults" => SCENARIO_MODBUS_FAULTS,
-        "local_io" => SCENARIO_LOCAL_IO,
-        "sensor_noise" => SCENARIO_SENSOR_NOISE,
-        other => {
-            eprintln!("unknown EASYHMI_SELF_TEST scenario: {other}");
+    if let Ok(name) = std::env::var("EASYHMI_RECORD") {
+        let Some(text) = scenario_text(&name) else {
+            eprintln!("unknown EASYHMI_RECORD scenario: {name}");
             return Some(2);
-        }
+        };
+        let ir: IrProject = serde_json::from_str(IR_JSON).expect("embedded IR JSON");
+        let scenario: Scenario = serde_json::from_str(text).expect("embedded scenario JSON");
+        let recording = easyhmi_sim::record::record_scenario(&ir, "pump_rtu", &scenario, 0);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&recording).unwrap_or_default()
+        );
+        return Some(if recording.expected.ok { 0 } else { 1 });
+    }
+    let name = std::env::var("EASYHMI_SELF_TEST").ok()?;
+    let Some(text) = scenario_text(&name) else {
+        eprintln!("unknown EASYHMI_SELF_TEST scenario: {name}");
+        return Some(2);
     };
     let ir: IrProject = serde_json::from_str(IR_JSON).expect("embedded IR JSON");
     let scenario: Scenario = serde_json::from_str(text).expect("embedded scenario JSON");

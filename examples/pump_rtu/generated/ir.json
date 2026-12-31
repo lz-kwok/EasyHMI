@@ -230,6 +230,27 @@
       }
     },
     "protocols": {
+      "can": {
+        "transport": "can",
+        "description": "CAN bus IO/telemetry frames",
+        "config": {
+          "bitrate": 500000
+        },
+        "bindings": [
+          {
+            "description": "Overload input frame 0x101",
+            "frame_id": 257,
+            "property": "overload",
+            "type": "bool"
+          },
+          {
+            "description": "Communication online frame 0x102",
+            "frame_id": 258,
+            "property": "comm_online",
+            "type": "bool"
+          }
+        ]
+      },
       "modbus_rtu": {
         "transport": "rs485",
         "description": "Modbus RTU slave over RS485",
@@ -238,6 +259,39 @@
           "data_bits": 8,
           "parity": "none",
           "stop_bits": 1,
+          "unit_id": 1
+        },
+        "bindings": [
+          {
+            "address": 0,
+            "property": "pressure",
+            "scale": 0.01,
+            "table": "holding_register"
+          },
+          {
+            "address": 1,
+            "property": "temperature",
+            "scale": 0.1,
+            "table": "holding_register"
+          },
+          {
+            "address": 2,
+            "property": "flow",
+            "scale": 0.01,
+            "table": "holding_register"
+          },
+          {
+            "address": 0,
+            "property": "pump_running",
+            "table": "coil"
+          }
+        ]
+      },
+      "modbus_tcp": {
+        "transport": "modbus_tcp",
+        "description": "Modbus TCP diagnostics/telemetry channel",
+        "config": {
+          "port": 502,
           "unit_id": 1
         },
         "bindings": [
@@ -525,6 +579,27 @@
   },
   "simulation": {
     "$schema": "../../schemas/sim-config-v1.schema.json",
+    "adc": [
+      {
+        "channel": "AIN0",
+        "description": "Pressure analog input",
+        "max": 3.0,
+        "min": 0.0,
+        "property": "pressure",
+        "resolution": 12
+      },
+      {
+        "channel": "AIN1",
+        "description": "Motor temperature analog input",
+        "max": 120.0,
+        "min": -20.0,
+        "property": "temperature",
+        "resolution": 12
+      }
+    ],
+    "can": {
+      "protocol": "can"
+    },
     "io": {
       "di": [
         {
@@ -545,6 +620,19 @@
       "protocol": "modbus_rtu",
       "unit_id": 1
     },
+    "modbus_tcp": {
+      "protocol": "modbus_tcp",
+      "unit_id": 1
+    },
+    "pwm": [
+      {
+        "channel": "PWM0",
+        "description": "Flow/PWM output feedback",
+        "max": 100.0,
+        "min": 0.0,
+        "property": "flow"
+      }
+    ],
     "schema_version": "1.0",
     "sensors": {
       "flow": {

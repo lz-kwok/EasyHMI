@@ -15,6 +15,7 @@ pub enum ModbusFault {
     Timeout,
     PacketLoss,
     CrcError,
+    ConnectionRefused,
     Offline,
 }
 
@@ -24,6 +25,7 @@ impl ModbusFault {
             ModbusFault::Timeout => "timeout",
             ModbusFault::PacketLoss => "packet_loss",
             ModbusFault::CrcError => "crc_error",
+            ModbusFault::ConnectionRefused => "connection_refused",
             ModbusFault::Offline => "offline",
         }
     }
@@ -33,6 +35,7 @@ impl ModbusFault {
             "timeout" => Some(ModbusFault::Timeout),
             "packet_loss" => Some(ModbusFault::PacketLoss),
             "crc_error" => Some(ModbusFault::CrcError),
+            "connection_refused" => Some(ModbusFault::ConnectionRefused),
             "offline" => Some(ModbusFault::Offline),
             _ => None,
         }
@@ -82,7 +85,15 @@ pub struct ModbusRtuSim {
 
 impl ModbusRtuSim {
     pub fn from_ir(ir: &IrProject) -> Self {
-        let modbus_cfg = ir.simulation.get("modbus");
+        Self::from_ir_with_protocol(ir, "modbus", &["rs485", "modbus_rtu"])
+    }
+
+    pub fn from_ir_tcp(ir: &IrProject) -> Self {
+        Self::from_ir_with_protocol(ir, "modbus_tcp", &["modbus_tcp"])
+    }
+
+    fn from_ir_with_protocol(ir: &IrProject, config_key: &str, transports: &[&str]) -> Self {
+        let modbus_cfg = ir.simulation.get(config_key);
         let protocol_name = modbus_cfg
             .and_then(|c| c.get("protocol"))
             .and_then(|v| v.as_str());
@@ -92,7 +103,7 @@ impl ModbusRtuSim {
                 ir.device
                     .protocols
                     .values()
-                    .find(|p| matches!(p.transport.as_str(), "rs485" | "modbus_rtu"))
+                    .find(|p| transports.contains(&p.transport.as_str()))
             });
         let default_unit = protocol
             .and_then(|p| p.config.get("unit_id"))
@@ -517,6 +528,262 @@ fn next_unit(state: &mut u64) -> f64 {
         .wrapping_add(1442695040888963407);
     let bits = (*state >> 33) as u32;
     (bits as f64) / (u32::MAX as f64 + 1.0)
+}
+
+pub type ModbusTcpSim = ModbusRtuSim;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CanTrace {
+    pub frame_id: u32,
+    pub property: Option<String>,
+    pub result: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CanError {
+    BusOff,
+    UnknownFrame,
+    InvalidPayload,
+}
+
+impl CanError {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            CanError::BusOff => "bus_off",
+            CanError::UnknownFrame => "unknown_frame",
+            CanError::InvalidPayload => "invalid_payload",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct CanBinding {
+    property: String,
+    bool_kind: bool,
+    scale: f64,
+    offset: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct CanSim {
+    bindings: BTreeMap<u32, CanBinding>,
+    bus_off: bool,
+    trace: Vec<CanTrace>,
+}
+
+impl CanSim {
+    pub fn from_ir(ir: &IrProject) -> Self {
+        let cfg = ir.simulation.get("can");
+        let protocol_name = cfg.and_then(|c| c.get("protocol")).and_then(|v| v.as_str());
+        let protocol = protocol_name
+            .and_then(|name| ir.device.protocols.get(name))
+            .or_else(|| ir.device.protocols.values().find(|p| p.transport == "can"));
+        let mut bindings = BTreeMap::new();
+        if let Some(protocol) = protocol {
+            for binding in &protocol.bindings {
+                let Some(frame_id) = binding.get("frame_id").and_then(|v| v.as_u64()) else {
+                    continue;
+                };
+                let Some(property) = binding.get("property").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                let scale = binding.get("scale").and_then(|v| v.as_f64()).unwrap_or(1.0);
+                let offset = binding.get("offset").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let bool_kind = ir
+                    .device
+                    .properties
+                    .get(property)
+                    .map(|p| p.kind == "boolean")
+                    .unwrap_or(false);
+                bindings.insert(
+                    frame_id as u32,
+                    CanBinding {
+                        property: property.to_string(),
+                        bool_kind,
+                        scale,
+                        offset,
+                    },
+                );
+            }
+        }
+        Self {
+            bindings,
+            bus_off: false,
+            trace: Vec::new(),
+        }
+    }
+
+    pub fn trace(&self) -> &[CanTrace] {
+        &self.trace
+    }
+
+    pub fn set_bus_off(&mut self, off: bool) {
+        self.bus_off = off;
+    }
+
+    pub fn send_frame(
+        &mut self,
+        runtime: &mut Runtime,
+        frame_id: u32,
+        value: &Value,
+    ) -> Result<bool, CanError> {
+        if self.bus_off {
+            self.trace.push(CanTrace {
+                frame_id,
+                property: None,
+                result: "bus_off".to_string(),
+            });
+            return Err(CanError::BusOff);
+        }
+        let Some(binding) = self.bindings.get(&frame_id).cloned() else {
+            self.trace.push(CanTrace {
+                frame_id,
+                property: None,
+                result: "unknown_frame".to_string(),
+            });
+            return Err(CanError::UnknownFrame);
+        };
+        let property_value = if binding.bool_kind {
+            match value.as_bool() {
+                Some(v) => json!(v),
+                None => return Err(CanError::InvalidPayload),
+            }
+        } else {
+            match value.as_f64() {
+                Some(v) => json!(round6(v * binding.scale + binding.offset)),
+                None => return Err(CanError::InvalidPayload),
+            }
+        };
+        let changed = runtime.set_property(&binding.property, property_value);
+        self.trace.push(CanTrace {
+            frame_id,
+            property: Some(binding.property),
+            result: "ok".to_string(),
+        });
+        Ok(changed)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct AdcBinding {
+    property: String,
+    min: f64,
+    max: f64,
+    max_counts: u64,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AdcSim {
+    channels: BTreeMap<String, AdcBinding>,
+}
+
+impl AdcSim {
+    pub fn from_ir(ir: &IrProject) -> Self {
+        let mut sim = Self::default();
+        let Some(items) = ir.simulation.get("adc").and_then(|v| v.as_array()) else {
+            return sim;
+        };
+        for item in items {
+            let (Some(channel), Some(property)) = (
+                item.get("channel").and_then(|v| v.as_str()),
+                item.get("property").and_then(|v| v.as_str()),
+            ) else {
+                continue;
+            };
+            let resolution = item.get("resolution").and_then(|v| v.as_u64()).unwrap_or(12);
+            let max_counts = if resolution >= 64 { u64::MAX } else { (1u64 << resolution) - 1 };
+            sim.channels.insert(
+                channel.to_string(),
+                AdcBinding {
+                    property: property.to_string(),
+                    min: item.get("min").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    max: item.get("max").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                    max_counts,
+                },
+            );
+        }
+        sim
+    }
+
+    pub fn write_raw(
+        &mut self,
+        runtime: &mut Runtime,
+        channel: &str,
+        raw: u64,
+    ) -> Result<f64, String> {
+        let binding = self
+            .channels
+            .get(channel)
+            .cloned()
+            .ok_or_else(|| format!("unknown ADC channel '{channel}'"))?;
+        if raw > binding.max_counts {
+            return Err(format!(
+                "ADC raw {raw} out of range 0..{}",
+                binding.max_counts
+            ));
+        }
+        let value = binding.min
+            + (raw as f64 / binding.max_counts as f64) * (binding.max - binding.min);
+        let value = (value * 10_000.0).round() / 10_000.0;
+        runtime.set_property(&binding.property, json!(value));
+        Ok(value)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct PwmBinding {
+    property: String,
+    min: f64,
+    max: f64,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PwmSim {
+    channels: BTreeMap<String, PwmBinding>,
+}
+
+impl PwmSim {
+    pub fn from_ir(ir: &IrProject) -> Self {
+        let mut sim = Self::default();
+        let Some(items) = ir.simulation.get("pwm").and_then(|v| v.as_array()) else {
+            return sim;
+        };
+        for item in items {
+            let (Some(channel), Some(property)) = (
+                item.get("channel").and_then(|v| v.as_str()),
+                item.get("property").and_then(|v| v.as_str()),
+            ) else {
+                continue;
+            };
+            sim.channels.insert(
+                channel.to_string(),
+                PwmBinding {
+                    property: property.to_string(),
+                    min: item.get("min").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    max: item.get("max").and_then(|v| v.as_f64()).unwrap_or(100.0),
+                },
+            );
+        }
+        sim
+    }
+
+    pub fn duty_percent(&self, runtime: &Runtime, channel: &str) -> Result<f64, String> {
+        let binding = self
+            .channels
+            .get(channel)
+            .ok_or_else(|| format!("unknown PWM channel '{channel}'"))?;
+        let value = runtime
+            .property(&binding.property)
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| format!("PWM channel '{channel}' property is not numeric"))?;
+        let span = binding.max - binding.min;
+        let ratio = if span.abs() < f64::EPSILON {
+            0.0
+        } else {
+            ((value - binding.min) / span).clamp(0.0, 1.0)
+        };
+        Ok(((ratio * 100.0) * 100.0).round() / 100.0)
+    }
 }
 
 /// Helper to validate simulation config shape without a full JSON-schema dependency.

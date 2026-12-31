@@ -2,7 +2,10 @@
 
 use easyhmi_ir::IrProject;
 use easyhmi_runtime_core::{Runtime, RuntimeSnapshot};
-use protocol::{LocalIoSim, ModbusError, ModbusFault, ModbusRtuSim, SensorSim};
+use protocol::{
+    AdcSim, CanSim, LocalIoSim, ModbusError, ModbusFault, ModbusRtuSim, ModbusTcpSim,
+    PwmSim, SensorSim,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -40,6 +43,10 @@ pub struct Step {
     pub seed: Option<u64>,
     #[serde(default)]
     pub amplitude: Option<f64>,
+    #[serde(default)]
+    pub transport: Option<String>,
+    #[serde(default)]
+    pub frame_id: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -81,17 +88,32 @@ fn value_eq(a: &Value, b: &Value) -> bool {
 
 struct SimContext {
     modbus: ModbusRtuSim,
+    modbus_tcp: ModbusTcpSim,
     io: LocalIoSim,
     sensors: SensorSim,
+    can: CanSim,
+    adc: AdcSim,
+    pwm: PwmSim,
 }
 
 impl SimContext {
     fn new(ir: &IrProject) -> Self {
         Self {
             modbus: ModbusRtuSim::from_ir(ir),
+            modbus_tcp: ModbusTcpSim::from_ir_tcp(ir),
             io: LocalIoSim::from_ir(ir),
             sensors: SensorSim::from_ir(ir),
+            can: CanSim::from_ir(ir),
+            adc: AdcSim::from_ir(ir),
+            pwm: PwmSim::from_ir(ir),
         }
+    }
+}
+
+fn pick_modbus<'a>(sim: &'a mut SimContext, transport: Option<&str>) -> &'a mut ModbusRtuSim {
+    match transport {
+        Some("tcp") | Some("modbus_tcp") => &mut sim.modbus_tcp,
+        _ => &mut sim.modbus,
     }
 }
 
@@ -181,15 +203,16 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
             }
             "modbus_fault" => {
                 let fault_name = step.fault.as_deref().unwrap_or("timeout");
+                let modbus = pick_modbus(&mut sim, step.transport.as_deref());
                 if fault_name == "online" {
-                    sim.modbus.set_offline(false);
+                    modbus.set_offline(false);
                     detail = "modbus online".to_string();
                 } else if let Some(fault) = ModbusFault::parse(fault_name) {
                     if fault == ModbusFault::Offline {
-                        sim.modbus.set_offline(true);
+                        modbus.set_offline(true);
                         detail = "modbus offline".to_string();
                     } else {
-                        sim.modbus.inject_fault(fault);
+                        modbus.inject_fault(fault);
                         detail = format!("queued modbus fault {fault_name}");
                     }
                 } else {
@@ -215,7 +238,8 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
                         continue;
                     }
                 };
-                let result = sim.modbus.write_holding(&mut runtime, address, raw);
+                let result = pick_modbus(&mut sim, step.transport.as_deref())
+                    .write_holding(&mut runtime, address, raw);
                 let actual = modbus_result_str(&result);
                 let expected = step.expect.as_deref().unwrap_or("ok");
                 ok = actual == expected;
@@ -224,7 +248,8 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
             "modbus_write_coil" => {
                 let address = step.address.unwrap_or(0) as u16;
                 let value = step.value.as_ref().and_then(|v| v.as_bool()).unwrap_or(false);
-                let result = sim.modbus.write_coil(&mut runtime, address, value);
+                let result = pick_modbus(&mut sim, step.transport.as_deref())
+                    .write_coil(&mut runtime, address, value);
                 let actual = modbus_result_str(&result);
                 let expected = step.expect.as_deref().unwrap_or("ok");
                 ok = actual == expected;
@@ -233,7 +258,8 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
             "modbus_read_holding" => {
                 let address = step.address.unwrap_or(0) as u16;
                 let expected_result = step.expect.as_deref().unwrap_or("ok");
-                let result = sim.modbus.read_holding(&runtime, address);
+                let result = pick_modbus(&mut sim, step.transport.as_deref())
+                    .read_holding(&runtime, address);
                 let actual_result = modbus_result_str(&result);
                 match &result {
                     Ok(raw) => {
@@ -251,7 +277,8 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
             "modbus_read_coil" => {
                 let address = step.address.unwrap_or(0) as u16;
                 let expected_result = step.expect.as_deref().unwrap_or("ok");
-                let result = sim.modbus.read_coil(&runtime, address);
+                let result = pick_modbus(&mut sim, step.transport.as_deref())
+                    .read_coil(&runtime, address);
                 let actual_result = modbus_result_str(&result);
                 match &result {
                     Ok(value) => {
@@ -328,6 +355,75 @@ pub fn run_scenario(ir: &IrProject, scenario: &Scenario) -> ScenarioResult {
                         detail = e;
                     }
                 }
+            }
+            "can_fault" => {
+                let fault_name = step.fault.as_deref().unwrap_or("bus_off");
+                match fault_name {
+                    "bus_off" => {
+                        sim.can.set_bus_off(true);
+                        detail = "can bus_off".to_string();
+                    }
+                    "online" => {
+                        sim.can.set_bus_off(false);
+                        detail = "can online".to_string();
+                    }
+                    _ => {
+                        ok = false;
+                        detail = format!("unknown can fault '{fault_name}'");
+                    }
+                }
+            }
+            "can_send" => {
+                let frame_id = step.frame_id.or_else(|| step.address.map(|a| a as u32)).unwrap_or(0);
+                let value = step.value.clone().unwrap_or(Value::Null);
+                let result = sim.can.send_frame(&mut runtime, frame_id, &value);
+                let actual = match &result {
+                    Ok(_) => "ok",
+                    Err(e) => e.as_str(),
+                };
+                let expected = step.expect.as_deref().unwrap_or("ok");
+                ok = actual == expected;
+                detail = format!("can[{frame_id}] value={value} result={actual} expected={expected}");
+            }
+            "adc_write" => {
+                let channel = step.channel.as_deref().unwrap_or("");
+                let raw = step.value.as_ref().and_then(|v| v.as_u64());
+                let expected = step.expect.as_deref().unwrap_or("ok");
+                match raw {
+                    Some(raw) => match sim.adc.write_raw(&mut runtime, channel, raw) {
+                        Ok(value) => {
+                            ok = expected == "ok";
+                            detail = format!("ADC[{channel}] raw={raw} -> {value}");
+                        }
+                        Err(e) => {
+                            ok = expected != "ok" && e.contains("out of range");
+                            detail = format!("ADC[{channel}] raw={raw} error={e}");
+                        }
+                    },
+                    None => {
+                        ok = false;
+                        detail = format!("ADC[{channel}] requires numeric raw value");
+                    }
+                }
+            }
+            "pwm_read" => {
+                let channel = step.channel.as_deref().unwrap_or("");
+                match sim.pwm.duty_percent(&runtime, channel) {
+                    Ok(value) => {
+                        let expected = step.value.as_ref().and_then(|v| v.as_f64());
+                        ok = expected.map(|v| (v - value).abs() < 1e-6).unwrap_or(true);
+                        detail = format!("PWM[{channel}] duty={value}% expected={expected:?}");
+                    }
+                    Err(e) => {
+                        ok = false;
+                        detail = e;
+                    }
+                }
+            }
+            "watchdog_restart" => {
+                runtime = Runtime::new(ir);
+                sim = SimContext::new(ir);
+                detail = "watchdog reset: runtime and simulated IO/protocol state reinitialized".to_string();
             }
             other => {
                 ok = false;
