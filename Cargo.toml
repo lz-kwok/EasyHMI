@@ -6,4 +6,10 @@ members = [
     "crates/angry-core",
     "crates/angry-game",
     "crates/launcher",
+    "crates/device-model",
+    "crates/easyhmi-ir",
+    "crates/easyhmi-compiler",
+    "crates/easyhmi-runtime-core",
+    "crates/easyhmi-sim",
+    "crates/pump-hmi",
 ]

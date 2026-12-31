@@ -1,0 +1,511 @@
+{
+  "schema_version": "1.0",
+  "ir_version": "1.0",
+  "project": {
+    "id": "pump_rtu",
+    "name": "Industrial RTU Pump Controller",
+    "target": "rk3506_linux"
+  },
+  "device": {
+    "schema_version": "1.0",
+    "id": "pump_controller",
+    "name": "Industrial RTU Pump Controller",
+    "version": "1.0",
+    "identity": {
+      "vendor": "EasyEmbed",
+      "model": "PumpRTU-100",
+      "hardware_version": "v1",
+      "firmware_version": "0.1.0"
+    },
+    "capabilities": [
+      {
+        "id": "pressure_monitor",
+        "description": "Read discharge pressure from the pump"
+      },
+      {
+        "id": "pump_control",
+        "description": "Start and stop the pump motor"
+      },
+      {
+        "id": "fault_monitor",
+        "description": "Detect and report pump faults"
+      }
+    ],
+    "properties": {
+      "comm_online": {
+        "type": "boolean",
+        "unit": "",
+        "access": "read",
+        "description": "RTU communication online",
+        "initial": true,
+        "range": null
+      },
+      "flow": {
+        "type": "number",
+        "unit": "m3/h",
+        "access": "read",
+        "description": "Pump flow",
+        "initial": 0.0,
+        "range": {
+          "min": 0.0,
+          "max": 100.0
+        }
+      },
+      "overload": {
+        "type": "boolean",
+        "unit": "",
+        "access": "read",
+        "description": "Motor overload input",
+        "initial": false,
+        "range": null
+      },
+      "pressure": {
+        "type": "number",
+        "unit": "MPa",
+        "access": "read",
+        "description": "Discharge pressure",
+        "initial": 0.1,
+        "range": {
+          "min": 0.0,
+          "max": 3.0
+        }
+      },
+      "pump_running": {
+        "type": "boolean",
+        "unit": "",
+        "access": "read",
+        "description": "Pump running feedback",
+        "initial": false,
+        "range": null
+      },
+      "temperature": {
+        "type": "number",
+        "unit": "C",
+        "access": "read",
+        "description": "Motor temperature",
+        "initial": 25.0,
+        "range": {
+          "min": -20.0,
+          "max": 120.0
+        }
+      }
+    },
+    "commands": {
+      "acknowledge_alarm": {
+        "description": "Acknowledge latched alarms",
+        "args": null,
+        "preconditions": [],
+        "timeout_ms": null,
+        "result": ""
+      },
+      "reset_fault": {
+        "description": "Reset a fault state after alarms have cleared",
+        "args": null,
+        "preconditions": [],
+        "timeout_ms": null,
+        "result": ""
+      },
+      "start": {
+        "description": "Start the pump",
+        "args": null,
+        "preconditions": [
+          {
+            "property": "pump_running",
+            "op": "==",
+            "value": false,
+            "state": null,
+            "alarm": null,
+            "active": null,
+            "no_active_alarms": null,
+            "all": null,
+            "any": null,
+            "not": null
+          }
+        ],
+        "timeout_ms": 1000,
+        "result": ""
+      },
+      "stop": {
+        "description": "Stop the pump",
+        "args": null,
+        "preconditions": [],
+        "timeout_ms": 1000,
+        "result": ""
+      }
+    },
+    "states": [
+      {
+        "id": "stopped",
+        "description": "Pump is stopped"
+      },
+      {
+        "id": "starting",
+        "description": "Pump is starting"
+      },
+      {
+        "id": "running",
+        "description": "Pump is running"
+      },
+      {
+        "id": "fault",
+        "description": "Latched fault state"
+      }
+    ],
+    "alarms": {
+      "communication_lost": {
+        "code": "E104",
+        "severity": "warning",
+        "condition": {
+          "property": "comm_online",
+          "op": "==",
+          "value": false,
+          "state": null,
+          "alarm": null,
+          "active": null,
+          "no_active_alarms": null,
+          "all": null,
+          "any": null,
+          "not": null
+        },
+        "latched": false,
+        "description": "RTU communication lost",
+        "recovery": ""
+      },
+      "over_pressure": {
+        "code": "E101",
+        "severity": "critical",
+        "condition": {
+          "property": "pressure",
+          "op": ">",
+          "value": 1.5,
+          "state": null,
+          "alarm": null,
+          "active": null,
+          "no_active_alarms": null,
+          "all": null,
+          "any": null,
+          "not": null
+        },
+        "latched": true,
+        "description": "Discharge pressure above 1.5 MPa",
+        "recovery": "Reduce pressure below 1.5 MPa and acknowledge"
+      },
+      "over_temperature": {
+        "code": "E102",
+        "severity": "warning",
+        "condition": {
+          "property": "temperature",
+          "op": ">",
+          "value": 80,
+          "state": null,
+          "alarm": null,
+          "active": null,
+          "no_active_alarms": null,
+          "all": null,
+          "any": null,
+          "not": null
+        },
+        "latched": false,
+        "description": "Motor temperature above 80 C",
+        "recovery": ""
+      },
+      "overload": {
+        "code": "E103",
+        "severity": "critical",
+        "condition": {
+          "property": "overload",
+          "op": "==",
+          "value": true,
+          "state": null,
+          "alarm": null,
+          "active": null,
+          "no_active_alarms": null,
+          "all": null,
+          "any": null,
+          "not": null
+        },
+        "latched": true,
+        "description": "Motor overload input active",
+        "recovery": ""
+      }
+    },
+    "protocols": {
+      "modbus_rtu": {
+        "transport": "rs485",
+        "description": "Modbus RTU slave over RS485",
+        "config": {
+          "baud": 9600,
+          "data_bits": 8,
+          "parity": "none",
+          "stop_bits": 1,
+          "unit_id": 1
+        },
+        "bindings": [
+          {
+            "address": 0,
+            "property": "pressure",
+            "scale": 0.01,
+            "table": "holding_register"
+          },
+          {
+            "address": 1,
+            "property": "temperature",
+            "scale": 0.1,
+            "table": "holding_register"
+          },
+          {
+            "address": 2,
+            "property": "flow",
+            "scale": 0.01,
+            "table": "holding_register"
+          },
+          {
+            "address": 0,
+            "property": "pump_running",
+            "table": "coil"
+          }
+        ]
+      }
+    },
+    "diagnostics": {
+      "counters": [
+        "start_count",
+        "fault_count"
+      ],
+      "logs": [
+        "events",
+        "commands"
+      ]
+    },
+    "constraints": {
+      "interlocks": [
+        {
+          "condition": {
+            "op": "==",
+            "property": "overload",
+            "value": true
+          },
+          "description": "Pump must not run while overload is active"
+        }
+      ],
+      "safety_bounds": [
+        {
+          "max": 3.0,
+          "min": 0,
+          "property": "pressure"
+        }
+      ]
+    }
+  },
+  "logic": {
+    "schema_version": "1.0",
+    "id": "pump_rtu_logic",
+    "device_id": "pump_controller",
+    "initial_state": "stopped",
+    "transitions": [
+      {
+        "id": "t_start",
+        "from": "stopped",
+        "to": "starting",
+        "on": "command.start",
+        "after_ms": null,
+        "condition": null,
+        "actions": [
+          {
+            "type": "set_property",
+            "property": "pump_running",
+            "value": true
+          }
+        ]
+      },
+      {
+        "id": "t_started",
+        "from": "starting",
+        "to": "running",
+        "on": "timer",
+        "after_ms": 300,
+        "condition": null,
+        "actions": []
+      },
+      {
+        "id": "t_stop",
+        "from": [
+          "starting",
+          "running"
+        ],
+        "to": "stopped",
+        "on": "command.stop",
+        "after_ms": null,
+        "condition": null,
+        "actions": [
+          {
+            "type": "set_property",
+            "property": "pump_running",
+            "value": false
+          }
+        ]
+      },
+      {
+        "id": "t_fault_overpressure",
+        "from": [
+          "starting",
+          "running"
+        ],
+        "to": "fault",
+        "on": "alarm.over_pressure",
+        "after_ms": null,
+        "condition": null,
+        "actions": [
+          {
+            "type": "set_property",
+            "property": "pump_running",
+            "value": false
+          }
+        ]
+      },
+      {
+        "id": "t_fault_overload",
+        "from": [
+          "starting",
+          "running"
+        ],
+        "to": "fault",
+        "on": "alarm.overload",
+        "after_ms": null,
+        "condition": null,
+        "actions": [
+          {
+            "type": "set_property",
+            "property": "pump_running",
+            "value": false
+          }
+        ]
+      },
+      {
+        "id": "t_reset_fault",
+        "from": "fault",
+        "to": "stopped",
+        "on": "command.reset_fault",
+        "after_ms": null,
+        "condition": {
+          "property": null,
+          "op": null,
+          "value": null,
+          "state": null,
+          "alarm": null,
+          "active": null,
+          "no_active_alarms": true,
+          "all": null,
+          "any": null,
+          "not": null
+        },
+        "actions": []
+      }
+    ]
+  },
+  "ui": {
+    "schema_version": "1.0",
+    "id": "pump_overview",
+    "title": "Pump Controller",
+    "viewport": {
+      "width": 800,
+      "height": 480
+    },
+    "pages": [
+      {
+        "id": "main",
+        "title": "Pump Overview",
+        "widgets": [
+          {
+            "id": "title",
+            "type": "label",
+            "text": "PUMP CONTROLLER",
+            "binding": "",
+            "unit": "",
+            "action": ""
+          },
+          {
+            "id": "state",
+            "type": "status",
+            "text": "",
+            "binding": "state",
+            "unit": "",
+            "action": ""
+          },
+          {
+            "id": "pressure",
+            "type": "value",
+            "text": "",
+            "binding": "property.pressure",
+            "unit": "MPa",
+            "action": ""
+          },
+          {
+            "id": "temperature",
+            "type": "value",
+            "text": "",
+            "binding": "property.temperature",
+            "unit": "C",
+            "action": ""
+          },
+          {
+            "id": "flow",
+            "type": "value",
+            "text": "",
+            "binding": "property.flow",
+            "unit": "m3/h",
+            "action": ""
+          },
+          {
+            "id": "alarms",
+            "type": "alarm_list",
+            "text": "",
+            "binding": "alarms.active",
+            "unit": "",
+            "action": ""
+          },
+          {
+            "id": "btn_start",
+            "type": "button",
+            "text": "START",
+            "binding": "",
+            "unit": "",
+            "action": "command.start"
+          },
+          {
+            "id": "btn_stop",
+            "type": "button",
+            "text": "STOP",
+            "binding": "",
+            "unit": "",
+            "action": "command.stop"
+          },
+          {
+            "id": "btn_ack",
+            "type": "button",
+            "text": "ACK",
+            "binding": "",
+            "unit": "",
+            "action": "command.acknowledge_alarm"
+          },
+          {
+            "id": "btn_reset",
+            "type": "button",
+            "text": "RESET",
+            "binding": "",
+            "unit": "",
+            "action": "command.reset_fault"
+          }
+        ]
+      }
+    ]
+  },
+  "resources": {},
+  "platform_constraints": {
+    "target": "rk3506_linux",
+    "viewport": {
+      "height": 480,
+      "width": 800
+    }
+  }
+}

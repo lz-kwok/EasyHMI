@@ -11,7 +11,7 @@
 
 EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目标平台为 **RK3506 + Linux + LVGL 9.6 + Rust**。它把设备能力描述、声明式场景 DSL、纯逻辑/确定性仿真、LVGL 原生运行时、PC 仿真、真机 DRM/evdev 部署、截图验证和 MCP/Agent 工具串成一条可工作的端到端链路。
 
-当前仓库已包含一个可直接开机显示的 **双页模拟 Android 桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个应用图标与天气组件，第 2 页为日历/天气小组件与 7 个工具应用并共享底部 Dock 与三键导航栏；内置 Calendar、Calculator、Clock、Weather、Notes、Music、Settings、Recorder、Files、Maps 等可交互小应用。游戏入口为桌面第 1 页的 **NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟）应用图标；第 2 页 **Video** 图标先打开 TF 卡视频文件列表（显示文件名、相对路径与大小），点击文件后启动独立视频播放器 `/usr/bin/easyhmi-video <文件路径>`，支持 H.264/MJPEG 720P30 软解 + RGA 缩放 + DRM 全屏输出（接管 DRM，播放结束返回文件列表）。并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 10 个开发和设备工具。
+当前仓库已包含一个可直接开机显示的 **双页模拟 Android 桌面启动器**：支持左右滑动切换页面，第 1 页为 15 个应用图标与天气组件，第 2 页为日历/天气小组件与 7 个工具应用并共享底部 Dock 与三键导航栏；内置 Calendar、Calculator、Clock、Weather、Notes、Music、Settings、Recorder、Files、Maps 等可交互小应用。游戏入口为桌面第 1 页的 **NEON SNAKE**（霓虹贪吃蛇）和 **ANGRY BIRDS: SLINGSHOT STRIKE**（愤怒的小鸟）应用图标；第 2 页 **Video** 图标先打开 TF 卡视频文件列表（显示文件名、相对路径与大小），点击文件后启动独立视频播放器 `/usr/bin/easyhmi-video <文件路径>`，支持 H.264/MJPEG 720P30 软解 + RGA 缩放 + DRM 全屏输出（接管 DRM，播放结束返回文件列表）。并通过 `easyhmi-mcp` 向 OpenCode / OpenGame 等 MCP 宿主开放 14 个开发和设备工具。
 
 ![EasyHMI 技术架构图](easyhmi-architecture.png)
 
@@ -23,8 +23,8 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 - **显示/输入**：DRM/KMS（Dumb Buffer + Atomic KMS，800×480 @ 73.09Hz）+ evdev Goodix 触摸屏
 - **界面栈**：LVGL 9.6.1（`rs_lvgl 0.19.1` vendored）+ 自研软件像素渲染器
 - **语言与构建**：Rust 1.101（`armv7-unknown-linux-gnueabihf`）+ Buildroot GCC 12.4 sysroot
-- **AI 接口**：`easyhmi-mcp`（stdio JSON-RPC，10 个工具）+ `easyhmi-game` Agent Skill
-- **开箱即用**：`/etc/init.d/S99easyhmi-launcher` 开机自启模拟 Android 桌面；原厂 `rk_demo` LVGL Demo 已注释禁用
+- **AI 接口**：`easyhmi-mcp`（stdio JSON-RPC，14 个工具）+ `easyhmi-game` Agent Skill
+- **开箱即用**：`/etc/init.d/S00easyhmi-launcher`（指向 `S99easyhmi-launcher`）优先开机自启模拟 Android 桌面，上电到桌面首次显示约 1.19s；原厂 `rk_demo` LVGL Demo 已注释禁用
 
 ## 功能特性
 
@@ -35,6 +35,8 @@ EasyHMI 是一个面向嵌入式设备的 AI-Native HMI 开发框架：首期目
 - ✅ **确定性纯逻辑核心**：`snake-core` / `angry-core` 无 LVGL/硬件依赖，主机单元测试各 10 个，共 20 个通过
 - ✅ **DRM/KMS + evdev 真机链路**：LVGL 内置 Linux DRM FBDEV（Dumb Buffer）与 evdev 后端，800×480 验证通过；运行内存 VmRSS 约 4.9–7.2MB
 - ✅ **声明式契约**：`device-capability.json`、`game-scene-v1` JSON DSL、JSON Schema 与 `validate_ui` / `inspect_ui` / `generate_ui`
+- ✅ **设备语义模型与 IR**：`device-model-v1` / `logic-model-v1` / `scene-v1` / `ir-v1` Schema，`device-model` / `easyhmi-ir` / `easyhmi-compiler` / `easyhmi-runtime-core` / `easyhmi-sim`，PC 与 RK3506 共享同一运行核心
+- ✅ **工业 RTU 垂直切片**：`examples/pump_rtu` 泵控制器工程（设备模型、状态机逻辑、场景、启动/停止与超压故障场景），PC 仿真回放与 RK3506 真机 `pump-hmi` 均通过
 - ✅ **easyhmi-mcp 工具链**：设备能力、组件列表、场景校验/检查/生成、交叉构建、确定性仿真、ADB 快照、硬件测试、一键部署
 - ✅ **Agent Skill**：`easyhmi-game`（参考 OpenGame 工作流，包含 brief / 3C / Game Feel / 风格 / 验证门禁 / RK3506 目标说明）
 - ✅ **硬件验证**：DRM connector `DPI-1` 800×480@73.09Hz、Dumb Buffer/Page Flip 3286 帧 @73fps、Goodix 触摸 17 次按下/200 条事件
@@ -47,11 +49,11 @@ EasyHMI 分为 5 层，详见架构图 `easyhmi-architecture.png`：
 ```text
 ┌────────────────────────────────────────────────────────────┐
 │ 01 AGENT INTERFACE                                         │
-│    OpenCode / OpenGame / MCP Hosts → easyhmi-mcp (10 tools)│
+│    OpenCode / OpenGame / MCP Hosts → easyhmi-mcp (14 tools)│
 │    Agent Skill: easyhmi-game                               │
 ├────────────────────────────────────────────────────────────┤
 │ 02 DECLARATIVE CONTRACTS                                   │
-│    device-capability.json · game-scene-v1.json · schemas/  │
+│    Device/Logic/Scene/IR v1 · schemas/ · examples/pump_rtu │
 ├────────────────────────────────────────────────────────────┤
 │ 03 RUST WORKSPACE                                          │
 │    Pure Logic Cores → Software Renderers → LVGL 9.6 UI     │
@@ -88,7 +90,7 @@ crates/
 | 交叉工具链 | Buildroot SDK GCC 12.4.0（`/opt/arm-buildroot-linux-gnueabihf_sdk-buildroot`） |
 | 主机依赖 | SDL2 2.30 / libdrm / libevdev / clang-18 / libclang（用于主机仿真与 bindgen） |
 | Agent/MCP | MCP stdio JSON-RPC（Python 标准库实现）、OpenCode 配置、OpenGame Skill 风格 |
-| Schema | JSON Schema Draft 2020-12（`device-capability` / `game-scene-v1`） |
+| Schema | JSON Schema Draft 2020-12（`device-capability` / `game-scene-v1` / `device-model-v1` / `logic-model-v1` / `scene-v1` / `ir-v1` / `project-v1`） |
 | 硬件目标 | RK3506G、3× Cortex-A7、97MB RAM、800×480 5 寸屏、Goodix 触摸 |
 
 ## 硬件平台
@@ -256,15 +258,19 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 | 工具 | 功能 |
 | --- | --- |
 | `get_device_capabilities` | 返回 RK3506 设备能力（显示/触摸/内存/工具链/部署约束） |
-| `list_components` | 列出 apps/cores/scenes/schemas/skills/LVGL 组件 |
+| `list_components` | 列出 apps/cores/projects/scenes/schemas/skills/LVGL 组件 |
 | `validate_ui` | 校验 scene JSON（字段/布局/物理/关卡/材质/设备分辨率） |
 | `inspect_ui` | 输出 scene 结构、风格、物理、关卡、实体摘要 |
 | `generate_ui` | 生成 `scenes/<id>.json` 模板并自动校验 |
 | `build_ui` | 构建游戏/面板（RK3506 release 自动 strip）或 host core |
 | `run_simulator` | 运行 `snake-core`/`angry-core` 确定性测试，返回 passed/failed |
 | `capture_screenshot` | ADB 运行 LVGL 快照并转 PNG 到 `generated/screenshots/`，默认恢复桌面；启动器支持 `view`（`page1`/`calendar`/`calculator` 等）与 `qa_taps` 回放点击/滑动 |
-| `run_ui_test` | `core` / `hardware` / `all` 验证套件（ADB、DRM、触摸、进程、日志） |
+| `run_ui_test` | `core` / `project` / `hardware` / `all` 验证套件（项目行为回放、ADB、DRM、触摸、进程、日志） |
 | `deploy_device` | 调用白名单部署脚本推送并启动应用，检查进程/日志/内存 |
+| `validate_project` | 校验设备工程（Device + Logic + Scene + Project）：Schema 版本、引用、条件、绑定、命令与动作 |
+| `compile_project` | 校验并编译设备工程为平台无关 IR v1（`examples/pump_rtu/generated/ir.json`） |
+| `run_behavior_sim` | 运行确定性行为场景（命令、属性变化、定时器、报警、状态断言） |
+| `run_replay_test` | 同一场景运行两次并比对快照，验证确定性回放 |
 
 详细说明与配置示例见 `mcp/README.md`。
 
@@ -293,7 +299,9 @@ opencode mcp list        # 应显示 ✓ easyhmi connected
 
 板端已配置开机自动启动模拟 Android 桌面，并禁用原厂 LVGL demo：
 
-- 新增 `/etc/init.d/S99easyhmi-launcher`：启动 `/usr/bin/easyhmi-launcher`，日志 `/tmp/easyhmi-launcher.log`
+- `/etc/init.d/S99easyhmi-launcher`：启动 `/usr/bin/easyhmi-launcher`，日志 `/tmp/easyhmi-launcher.log`
+- 新增 `/etc/init.d/S00easyhmi-launcher -> S99easyhmi-launcher`：开机最先启动桌面，等待 UI ready 后再继续其他服务
+- 快速启动优化（`S00usbdevice.sh`、wifibt 后台化、`sysctl printk` 降噪）：见 `docs/boot-optimization.md`，部署脚本 `scripts/deploy-fast-boot.sh`
 - 原 `/etc/init.d/pre_init/S10lv_demo`：`rk_demo &` 与 `sleep 1` 已注释
 - 原始脚本备份：`/root/S10lv_demo.original`
 
@@ -332,10 +340,11 @@ easyhmi/
 │   ├── angry-game/                  # ANGRY BIRDS（render/ui/main）
 │   └── launcher/                    # 模拟 Android 桌面 + 内置小应用（render/ui/calc/calendar/main）
 ├── native/video-player/             # 独立视频播放器（FFmpeg 软解 + RGA + DRM）
+├── examples/pump_rtu/              # 工业 RTU 泵控制器垂直切片工程
 ├── mcp/                             # easyhmi-mcp（Python stdlib MCP server + README）
 ├── agents/skills/easyhmi-game/      # AI 游戏开发 Skill + references + PROVENANCE
 ├── targets/rk3506/                  # device-capability.json、lv_conf.h、目标说明
-├── schemas/                         # device-capability / game-scene-v1 JSON Schema
+├── schemas/                         # device-capability / game-scene-v1 / device-model / logic-model / scene / IR Schema
 ├── scenes/                          # angry_birds.json 场景 DSL 示例
 ├── scripts/                         # 环境/构建/部署/探针脚本
 ├── tests/hardware/                  # C 硬件探针（DRM + evdev）
@@ -369,7 +378,7 @@ easyhmi/
 
 本项目采用 **Open-Core + 双授权** 模式：
 
-- **Community Edition（社区版）**：Apache-2.0，包含核心运行时、DRM/evdev 后端、示例游戏与面板、JSON DSL/Schema、基础编译/验证工具、`easyhmi-mcp` 10 个本地工具、`easyhmi-game` Skill。可免费用于个人和商业项目。
+- **Community Edition（社区版）**：Apache-2.0，包含核心运行时、DRM/evdev 后端、示例游戏与面板、JSON DSL/Schema、基础编译/验证工具、`easyhmi-mcp` 14 个本地工具、`easyhmi-game` Skill。可免费用于个人和商业项目。
 - **Pro / Enterprise（商业版）**：面向专业团队和 OEM 的独立授权模块，包括 UI Compiler Pro / 可视化编辑器 / 高级组件库、Modbus/RS485/CAN/OPC UA 等工业协议包、Cloud AI 与设备 Farm、Fleet & OTA、安全合规（SSO/RBAC/审计/安全启动）、私有化部署、SLA 与定制移植。
 - **双授权选项**：需要闭源再分发核心或商业赔偿保障的客户可购买商业授权。
 

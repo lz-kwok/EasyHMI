@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/device-model-v1.schema.json",
+  "title": "EasyHMI Device Model v1",
+  "description": "Hardware-neutral semantic model for an embedded device: identity, capabilities, properties, commands, states, alarms, protocols, diagnostics and constraints.",
+  "type": "object",
+  "required": ["schema_version", "id", "identity", "capabilities", "properties", "commands", "states", "alarms", "protocols", "constraints"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "id": {"type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9_]*$"},
+    "name": {"type": "string"},
+    "version": {"type": "string", "default": "1.0"},
+    "identity": {
+      "type": "object",
+      "required": ["vendor", "model"],
+      "properties": {
+        "vendor": {"type": "string"},
+        "model": {"type": "string"},
+        "hardware_version": {"type": "string"},
+        "firmware_version": {"type": "string"}
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"type": "string"}, "description": {"type": "string"}}
+      }
+    },
+    "properties": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type", "access", "initial"],
+        "properties": {
+          "type": {"enum": ["number", "integer", "boolean", "string"]},
+          "unit": {"type": "string"},
+          "access": {"enum": ["read", "write", "read_write"]},
+          "description": {"type": "string"},
+          "initial": {},
+          "range": {
+            "type": "object",
+            "properties": {"min": {"type": "number"}, "max": {"type": "number"}}
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["description"],
+        "properties": {
+          "description": {"type": "string"},
+          "args": {"type": "object"},
+          "preconditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+          "timeout_ms": {"type": "integer", "minimum": 0},
+          "result": {"type": "string"}
+        }
+      }
+    },
+    "states": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"type": "string"}, "description": {"type": "string"}}
+      }
+    },
+    "alarms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["code", "severity", "condition"],
+        "properties": {
+          "code": {"type": "string"},
+          "severity": {"enum": ["info", "warning", "error", "critical"]},
+          "condition": {"$ref": "#/$defs/condition"},
+          "latched": {"type": "boolean", "default": false},
+          "description": {"type": "string"},
+          "recovery": {"type": "string"}
+        }
+      }
+    },
+    "protocols": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["transport"],
+        "properties": {
+          "transport": {"enum": ["uart", "rs485", "modbus_rtu", "modbus_tcp", "can", "mqtt", "ethernet", "ble"]},
+          "description": {"type": "string"},
+          "config": {"type": "object"},
+          "bindings": {"type": "array"}
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "properties": {
+        "counters": {"type": "array", "items": {"type": "string"}},
+        "logs": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "required": ["interlocks", "safety_bounds"],
+      "properties": {
+        "interlocks": {"type": "array"},
+        "safety_bounds": {"type": "array"}
+      }
+    }
+  },
+  "$defs": {
+    "condition": {
+      "type": "object",
+      "description": "Structured deterministic condition. Forms: {property,op,value}, {state}, {alarm,active}, {no_active_alarms:true}, {all:[...]}, {any:[...]}, {not:condition}",
+      "properties": {
+        "property": {"type": "string"},
+        "op": {"enum": ["==", "!=", ">", ">=", "<", "<="]},
+        "value": {},
+        "state": {"type": "string"},
+        "alarm": {"type": "string"},
+        "active": {"type": "boolean"},
+        "no_active_alarms": {"type": "boolean"},
+        "all": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+        "any": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+        "not": {"$ref": "#/$defs/condition"}
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/project-v1.schema.json",
+  "title": "EasyHMI Project Manifest v1",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "target", "device", "logic", "scene"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "id": {"type": "string"},
+    "name": {"type": "string"},
+    "target": {"type": "string"},
+    "device": {"type": "string"},
+    "logic": {"type": "string"},
+    "scene": {"type": "string"},
+    "scenarios": {"type": "array", "items": {"type": "string"}}
+  }
+}

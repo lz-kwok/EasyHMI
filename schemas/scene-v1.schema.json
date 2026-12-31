@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyhmi.local/schemas/scene-v1.schema.json",
+  "title": "EasyHMI Scene v1",
+  "description": "Platform-independent HMI scene description with explicit bindings and command actions.",
+  "type": "object",
+  "required": ["schema_version", "id", "viewport", "pages"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "viewport": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {"width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}}
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "widgets"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "widgets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "type"],
+              "properties": {
+                "id": {"type": "string"},
+                "type": {"enum": ["label", "value", "status", "button", "alarm_list"]},
+                "text": {"type": "string"},
+                "binding": {"type": "string", "description": "state, property.<name>, alarm.active, alarms.active"},
+                "unit": {"type": "string"},
+                "action": {"type": "string", "description": "command.<name>"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

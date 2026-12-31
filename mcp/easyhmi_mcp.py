@@ -163,7 +163,7 @@ MCP_TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "suite": {"type": "string", "enum": ["core", "hardware", "all"], "default": "all"}
+                "suite": {"type": "string", "enum": ["core", "project", "hardware", "all"], "default": "all"}
             },
             "additionalProperties": False,
         },
@@ -176,6 +176,55 @@ MCP_TOOLS = [
             "properties": {
                 "app": {"type": "string", "enum": ["easyhmi-launcher", "neon-snake", "angry-birds"], "default": "easyhmi-launcher"}
             },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "validate_project",
+        "description": "Validate an EasyHMI device project directory (project.json + device.json + logic.json + scene.json): schema, references, conditions, bindings and actions.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Project directory relative to easyhmi root, e.g. examples/pump_rtu", "default": "examples/pump_rtu"}
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "compile_project",
+        "description": "Compile an EasyHMI device project into platform-independent IR v1 (validates Device+Logic+Scene first).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "default": "examples/pump_rtu"},
+                "out": {"type": "string", "description": "Optional output IR path relative to easyhmi root"}
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "run_behavior_sim",
+        "description": "Run a deterministic behavior scenario for a compiled EasyHMI project (state machine, commands, alarms, timers, property expectations).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "default": "examples/pump_rtu"},
+                "scenario": {"type": "string", "description": "Scenario path relative to project dir or easyhmi root, e.g. scenarios/start_stop.json"}
+            },
+            "required": ["scenario"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "run_replay_test",
+        "description": "Run a behavior scenario twice and verify deterministic replay: identical inputs produce identical runtime snapshots/events.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "default": "examples/pump_rtu"},
+                "scenario": {"type": "string", "description": "Scenario path relative to project dir or easyhmi root"}
+            },
+            "required": ["scenario"],
             "additionalProperties": False,
         },
     },
@@ -252,10 +301,26 @@ def tool_list_components(_args):
             txt = p.read_text(encoding="utf-8", errors="replace")
             m = re.search(r"^description:\s*(.+)$", txt, re.M)
             skills.append({"id": p.parent.name, "path": str(p.relative_to(ROOT)), "description": (m.group(1).strip() if m else "")})
+    projects = []
+    examples = ROOT / "examples"
+    if examples.is_dir():
+        for p in sorted(examples.glob("*/project.json")):
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                projects.append({
+                    "path": str(p.parent.relative_to(ROOT)),
+                    "id": d.get("id"),
+                    "name": d.get("name"),
+                    "target": d.get("target"),
+                    "scenarios": d.get("scenarios", []),
+                })
+            except Exception as e:
+                projects.append({"path": str(p.parent.relative_to(ROOT)), "error": str(e)})
     return {
         "ok": True,
         "apps": [{"id": k, **{kk: v[kk] for kk in ("package", "installed", "script", "description")}} for k, v in APPS.items()],
         "cores": [{"id": k, **v} for k, v in CORES.items()],
+        "projects": projects,
         "scenes": scenes,
         "schemas": [str(p.relative_to(ROOT)) for p in sorted(SCHEMAS.glob("*.json"))],
         "skills": skills,
@@ -671,6 +736,16 @@ def tool_run_ui_test(args):
             r = tool_run_simulator({"core": core})
             results.append({"name": f"core:{core}", "ok": r.get("ok", False), "detail": f"{r.get('passed')} passed / {r.get('failed')} failed"})
             overall_ok = overall_ok and r.get("ok", False)
+    if suite in ("project", "all"):
+        for scenario in ("scenarios/start_stop.json", "scenarios/overpressure_fault.json"):
+            r = tool_run_replay_test({"project": "examples/pump_rtu", "scenario": scenario})
+            ok = bool(r.get("ok", False))
+            results.append({
+                "name": f"project:pump_rtu:{Path(scenario).stem}",
+                "ok": ok,
+                "detail": f"deterministic={r.get('deterministic', False)} {r.get('message', '')}",
+            })
+            overall_ok = overall_ok and ok
     if suite in ("hardware", "all"):
         if not _device_connected():
             results.append({"name": "hardware:adb", "ok": False, "detail": "no ADB device connected"})
@@ -710,6 +785,129 @@ def tool_deploy_device(args):
     return {"ok": ok, "app": app, "exit_code": rc, "output_tail": detail}
 
 
+
+def _extract_json_object(text: str):
+    """Extract the last JSON object printed by a CLI, ignoring compiler warnings."""
+    decoder = json.JSONDecoder()
+    obj = None
+    for i, ch in enumerate(text):
+        if ch != "{":
+            continue
+        if i > 0 and text[i - 1] not in "\n\r":
+            # JSON CLI output is pretty-printed at line start; skip braces in warnings.
+            if text[text.rfind("\n", 0, i) + 1 : i].strip():
+                continue
+        try:
+            candidate, end = decoder.raw_decode(text, i)
+        except Exception:
+            continue
+        if isinstance(candidate, dict) and text[end:].strip() == "":
+            obj = candidate
+            break
+    return obj
+
+def _resolve_project(project: str) -> Path:
+    p = Path(project or "examples/pump_rtu")
+    if not p.is_absolute():
+        p = ROOT / p
+    p = p.resolve()
+    try:
+        p.relative_to(ROOT.resolve())
+    except ValueError:
+        raise ValueError("project path must be inside easyhmi workspace")
+    if not (p / "project.json").is_file():
+        raise ValueError(f"project.json not found in {p}")
+    return p
+
+
+def _resolve_scenario(project_dir: Path, scenario: str) -> Path:
+    p = Path(scenario)
+    candidates = [p] if p.is_absolute() else [project_dir / p, ROOT / p]
+    for c in candidates:
+        if c.is_file():
+            return c.resolve()
+    raise ValueError(f"scenario not found: {scenario}")
+
+
+def _run_host_cargo(args: list[str], timeout: int = 300):
+    cmd = ["bash", "-c", f"source {shlex.quote(str(HOST_ENV))} && " + " ".join(shlex.quote(a) for a in args)]
+    return run(cmd, timeout=timeout)
+
+
+def tool_validate_project(args):
+    try:
+        project = _resolve_project(args.get("project", "examples/pump_rtu"))
+    except Exception as e:
+        return {"ok": False, "valid": False, "errors": [str(e)]}
+    rc, out = _run_host_cargo(["cargo", "run", "--quiet", "-p", "easyhmi-compiler", "--", "validate", "--project", str(project)], timeout=300)
+    # Extract the JSON object printed by the compiler.
+    result = _extract_json_object(out)
+    if result is not None:
+        result["exit_code"] = rc
+        result["project"] = str(project.relative_to(ROOT))
+        return result
+    return {"ok": rc == 0, "valid": rc == 0, "exit_code": rc, "output_tail": out[-3000:]}
+
+
+def tool_compile_project(args):
+    try:
+        project = _resolve_project(args.get("project", "examples/pump_rtu"))
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    out_arg = args.get("out")
+    if out_arg:
+        out_path = Path(out_arg)
+        if not out_path.is_absolute():
+            out_path = ROOT / out_path
+        out_path = out_path.resolve()
+        try:
+            out_path.relative_to(ROOT.resolve())
+        except ValueError:
+            return {"ok": False, "error": "out path must be inside easyhmi workspace"}
+    else:
+        manifest = json.loads((project / "project.json").read_text(encoding="utf-8"))
+        out_path = project / "generated" / "ir.json"
+    rc, out = _run_host_cargo(
+        ["cargo", "run", "--quiet", "-p", "easyhmi-compiler", "--", "compile", "--project", str(project), "--out", str(out_path)],
+        timeout=300,
+    )
+    result = _extract_json_object(out)
+    if result is not None:
+        result["exit_code"] = rc
+        result["project"] = str(project.relative_to(ROOT))
+        if out_path.is_file():
+            result["ir_path"] = str(out_path.relative_to(ROOT))
+        return result
+    return {"ok": rc == 0, "exit_code": rc, "output_tail": out[-3000:]}
+
+
+def _run_scenario_tool(args, replay: bool):
+    try:
+        project = _resolve_project(args.get("project", "examples/pump_rtu"))
+        scenario = _resolve_scenario(project, str(args.get("scenario", "")))
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    cmd = ["cargo", "run", "--quiet", "-p", "easyhmi-sim", "--", "--project", str(project), "--scenario", str(scenario)]
+    if replay:
+        cmd.append("--replay")
+    rc, out = _run_host_cargo(cmd, timeout=300)
+    result = _extract_json_object(out)
+    if result is not None:
+        result["exit_code"] = rc
+        result["project"] = str(project.relative_to(ROOT))
+        result["scenario_file"] = str(scenario.relative_to(ROOT))
+        return result
+    return {"ok": rc == 0, "exit_code": rc, "output_tail": out[-3000:]}
+
+
+def tool_run_behavior_sim(args):
+    return _run_scenario_tool(args, replay=False)
+
+
+def tool_run_replay_test(args):
+    return _run_scenario_tool(args, replay=True)
+
+
 HANDLERS = {
     "get_device_capabilities": tool_get_device_capabilities,
     "list_components": tool_list_components,
@@ -721,6 +919,10 @@ HANDLERS = {
     "capture_screenshot": tool_capture_screenshot,
     "run_ui_test": tool_run_ui_test,
     "deploy_device": tool_deploy_device,
+    "validate_project": tool_validate_project,
+    "compile_project": tool_compile_project,
+    "run_behavior_sim": tool_run_behavior_sim,
+    "run_replay_test": tool_run_replay_test,
 }
 
 

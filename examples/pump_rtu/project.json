@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "id": "pump_rtu",
+  "name": "Industrial RTU Pump Controller",
+  "target": "rk3506_linux",
+  "device": "device.json",
+  "logic": "logic.json",
+  "scene": "scene.json",
+  "scenarios": ["scenarios/start_stop.json", "scenarios/overpressure_fault.json"]
+}

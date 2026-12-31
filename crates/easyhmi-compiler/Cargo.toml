@@ -1,0 +1,13 @@
+[package]
+name = "easyhmi-compiler"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "easyhmi-compiler"
+path = "src/main.rs"
+
+[dependencies]
+device-model = { path = "../device-model" }
+easyhmi-ir = { path = "../easyhmi-ir" }
+serde_json = "1"
