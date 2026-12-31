@@ -1,0 +1,47 @@
+#!/bin/sh
+# EasyHMI Arcade launcher autostart
+
+NAME=easyhmi-launcher
+BIN=/usr/bin/easyhmi-launcher
+LOG=/tmp/easyhmi-launcher.log
+FIFO=/tmp/easyhmi-launcher.ready
+
+start() {
+    if ! [ -x "$BIN" ]; then
+        echo "EasyHMI launcher not found: $BIN"
+        return 0
+    fi
+    pid=$(pidof "$NAME" 2>/dev/null || true)
+    if [ -n "$pid" ]; then
+        echo "EasyHMI launcher already running: $pid"
+        return 0
+    fi
+    echo "Starting EasyHMI Arcade launcher..."
+    rm -f "$FIFO" "$LOG"
+    mkfifo "$FIFO"
+    # Block on the FIFO with zero polling overhead while the first DRM frame is
+    # being produced; bounded timeout keeps boot alive if the launcher fails.
+    timeout 5 sh -c 'read -r _ < "$1"' sh "$FIFO" &
+    waiter=$!
+    EASYHMI_READY_FIFO="$FIFO" nohup "$BIN" >"$LOG" 2>&1 &
+    wait "$waiter" 2>/dev/null || true
+    rm -f "$FIFO"
+}
+
+stop() {
+    for name in easyhmi-launcher neon-snake angry-birds snake-game easyhmi-video; do
+        pid=$(pidof "$name" 2>/dev/null || true)
+        [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+    done
+}
+
+case "$1" in
+    start) start ;;
+    stop) stop ;;
+    restart|reload) stop; sleep 0.5; start ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|reload}"
+        exit 1
+        ;;
+esac
+exit 0

@@ -14,9 +14,9 @@ use crate::render::{
     MUSIC_PLAY_RADIUS, RECORDER_CENTER, RECORDER_HIT_RADIUS, SCREEN_H, SCREEN_W, TOOLS_APPS,
     VIDEO_LIST_NEXT_RECT, VIDEO_LIST_PER_PAGE, VIDEO_LIST_PREV_RECT, WEATHER_WIDGET_RECT,
     app_title, cal_cell_rect, cal_col_bounds, calc_key_rect, calc_key_style, dock_icon_center,
-    generic_app_text, grid_cell_rect, grid_icon_center, is_dark_app, note_row_rect, render_app,
-    render_home_page, render_video_list, settings_row_rect, tools_cell_rect, tools_icon_center,
-    video_list_row_rect,
+    generic_app_text, grid_cell_rect, grid_icon_center, is_dark_app, load_prebuilt_home_page0,
+    note_row_rect, render_app, render_home_page, render_video_list, settings_row_rect,
+    tools_cell_rect, tools_icon_center, video_list_row_rect,
 };
 use core::ffi::c_void;
 use rs_lvgl::sys;
@@ -338,6 +338,8 @@ pub struct Ui {
     anim: Option<ScrollAnim>,
     home_strip: *mut sys::lv_obj_t,
     pages: [*mut sys::lv_obj_t; PAGE_COUNT],
+    page_canvases: [*mut sys::lv_obj_t; PAGE_COUNT],
+    page_ready: [bool; PAGE_COUNT],
     _page_bufs: Vec<Box<[u32]>>,
     app_root: *mut sys::lv_obj_t,
     app_canvas: *mut sys::lv_obj_t,
@@ -366,6 +368,8 @@ pub struct Ui {
 
 impl Ui {
     pub unsafe fn new(scr: *mut sys::lv_obj_t) -> Self {
+        let timing = std::env::var_os("EASYHMI_TIMING").is_some();
+        let t0 = std::time::Instant::now();
         unsafe {
             sys::lv_obj_set_style_bg_opa(scr, 255, 0);
             sys::lv_obj_set_style_bg_color(scr, color(0x0A1424), 0);
@@ -373,13 +377,22 @@ impl Ui {
             sys::lv_obj_set_style_border_width(scr, 0, 0);
             sys::lv_obj_set_scrollable(scr, false);
 
-            // ---- Home carousel: two independently rendered 800x480 pages ----
+            // ---- Home carousel: two 800x480 pages; only page 0 is rendered now ----
             let home_strip = make_layer(scr, 0, 0, SCREEN_W, SCREEN_H);
             let mut page_bufs: Vec<Box<[u32]>> = Vec::with_capacity(PAGE_COUNT);
             let mut pages: [*mut sys::lv_obj_t; PAGE_COUNT] = [std::ptr::null_mut(); PAGE_COUNT];
+            let mut page_canvases: [*mut sys::lv_obj_t; PAGE_COUNT] =
+                [std::ptr::null_mut(); PAGE_COUNT];
+            let mut page_ready = [false; PAGE_COUNT];
             for (i, slot) in pages.iter_mut().enumerate() {
                 let mut buf = vec![0u32; (SCREEN_W * SCREEN_H) as usize].into_boxed_slice();
-                render_home_page(&mut buf, i);
+                if i == 0 {
+                    if !load_prebuilt_home_page0(&mut buf) {
+                        render_home_page(&mut buf, i);
+                    }
+                    if timing { eprintln!("TIMING render_page0={:?}", t0.elapsed()); }
+                    page_ready[i] = true;
+                }
                 let page = make_layer(home_strip, i as i32 * PAGE_W, 0, SCREEN_W, SCREEN_H);
                 let canvas = sys::lv_canvas_create(page);
                 sys::lv_obj_remove_style_all(canvas);
@@ -395,16 +408,17 @@ impl Ui {
                     sys::lv_color_format_t_LV_COLOR_FORMAT_XRGB8888,
                 );
                 page_bufs.push(buf);
+                page_canvases[i] = canvas;
                 *slot = page;
             }
+            if timing { eprintln!("TIMING canvases={:?}", t0.elapsed()); }
             build_home_labels(pages[0], 0);
-            build_home_labels(pages[1], 1);
+            if timing { eprintln!("TIMING labels0={:?}", t0.elapsed()); }
 
             // ---- App screen container (hidden while on the home screens) ----
             let app_root = make_layer(scr, 0, 0, SCREEN_W, SCREEN_H);
             sys::lv_obj_set_hidden(app_root, true);
             let mut app_buf = vec![0u32; (SCREEN_W * SCREEN_H) as usize].into_boxed_slice();
-            render_app(&mut app_buf, AppKind::Calendar, &AppRenderState::default());
             let app_canvas = sys::lv_canvas_create(app_root);
             sys::lv_obj_remove_style_all(app_canvas);
             sys::lv_obj_set_pos(app_canvas, 0, 0);
@@ -440,6 +454,8 @@ impl Ui {
                 anim: None,
                 home_strip,
                 pages,
+                page_canvases,
+                page_ready,
                 _page_bufs: page_bufs,
                 app_root,
                 app_canvas,
@@ -464,6 +480,7 @@ impl Ui {
                 dragging: false,
             };
             ui.position_pages();
+            if timing { eprintln!("TIMING ui_new_total={:?}", t0.elapsed()); }
             ui
         }
     }
@@ -487,6 +504,19 @@ impl Ui {
                 sys::lv_obj_set_pos(page, i as i32 * PAGE_W + self.scroll_x, 0);
             }
         }
+    }
+
+    /// Render a home page's pixel buffer and labels on first use.
+    unsafe fn ensure_page_ready(&mut self, page: usize) {
+        if page >= PAGE_COUNT || self.page_ready[page] {
+            return;
+        }
+        render_home_page(&mut self._page_bufs[page], page);
+        unsafe {
+            build_home_labels(self.pages[page], page);
+            sys::lv_obj_invalidate(self.page_canvases[page]);
+        }
+        self.page_ready[page] = true;
     }
 
     fn finish_anim(&mut self) {
@@ -520,6 +550,7 @@ impl Ui {
         self.record_elapsed = 0;
         self.recorder_timer_label = std::ptr::null_mut();
         unsafe {
+            self.ensure_page_ready(self.page);
             sys::lv_obj_set_hidden(self.app_root, true);
             sys::lv_obj_set_hidden(self.home_strip, false);
             self.position_pages();
@@ -602,6 +633,11 @@ impl Ui {
         let dy = y - sy;
         if !self.dragging && dx.abs() > 12 && dx.abs() > dy.abs() * 3 / 2 {
             self.dragging = true;
+            if self.page + 1 < PAGE_COUNT {
+                unsafe {
+                    self.ensure_page_ready(self.page + 1);
+                }
+            }
         }
         if self.dragging {
             let mut target = self.drag_base + dx;
@@ -880,6 +916,7 @@ impl Ui {
         self.scroll_x = -(page as i32) * PAGE_W;
         self.anim = None;
         unsafe {
+            self.ensure_page_ready(page);
             self.position_pages();
             sys::lv_obj_invalidate(self.home_strip);
         }
@@ -926,6 +963,7 @@ impl Ui {
             self.scroll_x = -PAGE_W;
             self.anim = None;
             unsafe {
+                self.ensure_page_ready(1);
                 self.position_pages();
             }
         }

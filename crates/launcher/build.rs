@@ -6,4 +6,5 @@ fn main() {
     });
     println!("cargo:rustc-link-search=native={sysroot}/usr/lib");
     println!("cargo:rustc-link-arg=-ldrm");
+    println!("cargo:rustc-link-lib=static=z");
 }

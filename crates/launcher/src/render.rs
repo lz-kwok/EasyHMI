@@ -873,6 +873,35 @@ fn draw_weather_widget_bg(buf: &mut [u32]) {
     draw_cloud(buf, w, h, x as f32 + 46.0, y as f32 + 92.0, 25.0);
 }
 
+static HOME_PAGE0_ZLIB: &[u8] = include_bytes!("home_page0.z");
+
+unsafe extern "C" {
+    fn uncompress(
+        dest: *mut u8,
+        dest_len: *mut std::os::raw::c_ulong,
+        source: *const u8,
+        source_len: std::os::raw::c_ulong,
+    ) -> i32;
+}
+
+/// Load the pre-rendered page-0 pixel buffer instead of re-rasterizing it at boot.
+pub fn load_prebuilt_home_page0(buf: &mut [u32]) -> bool {
+    let expected = (SCREEN_W * SCREEN_H) as usize * std::mem::size_of::<u32>();
+    if buf.len() * std::mem::size_of::<u32>() < expected {
+        return false;
+    }
+    let mut dest_len = expected as std::os::raw::c_ulong;
+    let rc = unsafe {
+        uncompress(
+            buf.as_mut_ptr() as *mut u8,
+            &mut dest_len,
+            HOME_PAGE0_ZLIB.as_ptr(),
+            HOME_PAGE0_ZLIB.len() as std::os::raw::c_ulong,
+        )
+    };
+    rc == 0 && dest_len as usize == expected
+}
+
 pub fn render_home_page(buf: &mut [u32], page: usize) {
     let w = SCREEN_W;
     let h = SCREEN_H;

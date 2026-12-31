@@ -5,6 +5,8 @@ mod ui;
 
 use rs_lvgl::sys;
 use std::ffi::CString;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
@@ -18,8 +20,11 @@ const GAME_PATHS: [&str; 3] = [
 const GAME_NAMES: [&str; 3] = ["NEON SNAKE", "ANGRY BIRDS", "VIDEO PLAYER"];
 
 fn main() {
+    let timing = std::env::var_os("EASYHMI_TIMING").is_some();
+    let t_start = std::time::Instant::now();
     let mut return_page = 0usize;
     let mut start_video_list = false;
+    let mut first_frame_signaled = false;
     loop {
         rs_lvgl::init();
 
@@ -50,8 +55,10 @@ fn main() {
             }
         }
 
+        if timing { eprintln!("TIMING drm_evdev={:?}", t_start.elapsed()); }
         let scr = unsafe { sys::lv_display_get_screen_active(disp) };
         let mut ui = unsafe { Ui::new(scr) };
+        if timing { eprintln!("TIMING ui_new={:?}", t_start.elapsed()); }
         if return_page != 0 {
             ui.set_page(return_page);
             println!("EASYHMI LAUNCHER restored page {}", return_page);
@@ -62,6 +69,17 @@ fn main() {
         }
         if let Ok(view) = std::env::var("EASYHMI_VIEW") {
             ui.debug_view(&view);
+        }
+
+        // Force the first frame to DRM before building any deferred pages/apps.
+        unsafe {
+            sys::lv_obj_invalidate(scr);
+            sys::lv_refr_now(disp);
+        }
+        if timing { eprintln!("TIMING first_refr={:?}", t_start.elapsed()); }
+        if !first_frame_signaled {
+            first_frame_signaled = true;
+            signal_first_frame();
         }
         println!("EASYHMI LAUNCHER Android-style home ready");
         if let Ok(path) = std::env::var("EASYHMI_SNAPSHOT") {
@@ -133,6 +151,19 @@ fn main() {
         }
         thread::sleep(Duration::from_millis(200));
         // Loop re-initializes LVGL/DRM and restores the previous page or video list.
+    }
+}
+
+fn signal_first_frame() {
+    if let Ok(path) = std::env::var("EASYHMI_READY_FIFO") {
+        // O_NONBLOCK avoids hanging the launcher if the boot-script reader timed out.
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(0o4000)
+            .open(path)
+        {
+            let _ = file.write_all(b"first-frame\n");
+        }
     }
 }
 
